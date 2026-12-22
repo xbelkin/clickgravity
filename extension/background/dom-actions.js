@@ -40,8 +40,12 @@ export function injectedShowHud(payload) {
     lime:     { p1: "#84cc16", p2: "#bef264", ring: "#84cc16", text: "#1a2e05" },
     orange:   { p1: "#f97316", p2: "#fb923c", ring: "#f97316", text: "#2a1203" },
     red:      { p1: "#ef4444", p2: "#fb7185", ring: "#ef4444", text: "#ffffff" },
-    pink:     { p1: "#ec4899", p2: "#f472b6", ring: "#ec4899", text: "#ffffff" },
-    graphite: { p1: "#27272a", p2: "#a1a1aa", ring: "#cbd5e1", text: "#ffffff" },
+    pink:       { p1: "#ec4899", p2: "#f472b6", ring: "#ec4899", text: "#ffffff" },
+    graphite:   { p1: "#27272a", p2: "#a1a1aa", ring: "#cbd5e1", text: "#ffffff" },
+    gx_crimson: { p1: "#fa1e4e", p2: "#ff5c8a", ring: "#fa1e4e", text: "#ffffff" },
+    gx_vapor:   { p1: "#a855f7", p2: "#ff2e97", ring: "#c084fc", text: "#ffffff" },
+    gx_subzero: { p1: "#00f0ff", p2: "#38bdf8", ring: "#00f0ff", text: "#031d26" },
+    gx_acid:    { p1: "#b8ff00", p2: "#34d399", ring: "#b8ff00", text: "#142100" },
   };
   const accentColor = Object.prototype.hasOwnProperty.call(PALETTES, opts.accentColor)
     ? opts.accentColor
@@ -689,8 +693,12 @@ export function injectedSetOfMarkShow(options) {
     lime:     { p1: "#84cc16", text: "#1a2e05" },
     orange:   { p1: "#f97316", text: "#2a1203" },
     red:      { p1: "#ef4444", text: "#ffffff" },
-    pink:     { p1: "#ec4899", text: "#ffffff" },
-    graphite: { p1: "#27272a", text: "#ffffff" },
+    pink:       { p1: "#ec4899", text: "#ffffff" },
+    graphite:   { p1: "#27272a", text: "#ffffff" },
+    gx_crimson: { p1: "#fa1e4e", text: "#ffffff" },
+    gx_vapor:   { p1: "#a855f7", text: "#ffffff" },
+    gx_subzero: { p1: "#00f0ff", text: "#031d26" },
+    gx_acid:    { p1: "#b8ff00", text: "#142100" },
   };
   const pal = PALETTES[options?.accentColor] || PALETTES.violet;
 

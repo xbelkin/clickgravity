@@ -445,7 +445,18 @@ summary span { margin-left: 4px; }
 .color-swatch[data-color="orange"]   { --sw: #f97316; --sw-glow: #f97316; }
 .color-swatch[data-color="red"]      { --sw: #ef4444; --sw-glow: #ef4444; }
 .color-swatch[data-color="pink"]     { --sw: #ec4899; --sw-glow: #ec4899; }
-.color-swatch[data-color="graphite"] { --sw: #27272a; --sw-glow: #cbd5e1; border-color: rgba(203, 213, 225, 0.6); }
+.color-swatch[data-color="graphite"]   { --sw: #27272a; --sw-glow: #cbd5e1; border-color: rgba(203, 213, 225, 0.6); }
+.swatch-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.16);
+  align-self: center;
+  margin: 0 1px;
+}
+.color-swatch[data-color="gx_crimson"] { --sw: linear-gradient(135deg, #fa1e4e 0%, #ff5c8a 100%); --sw-glow: #fa1e4e; }
+.color-swatch[data-color="gx_vapor"]   { --sw: linear-gradient(135deg, #a855f7 0%, #ff2e97 100%); --sw-glow: #c084fc; }
+.color-swatch[data-color="gx_subzero"] { --sw: linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%); --sw-glow: #00f0ff; }
+.color-swatch[data-color="gx_acid"]    { --sw: linear-gradient(135deg, #b8ff00 0%, #34d399 100%); --sw-glow: #b8ff00; }
 
 .tab-cleanup-row, .field-head {
   display: flex;

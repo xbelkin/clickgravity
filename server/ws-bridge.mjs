@@ -34,7 +34,12 @@ export function validateUpgradeHeaders(req, { port, allowedExtensionId = "" }) {
     return { ok: false, status: 403, reason: "Invalid Host header (DNS rebinding protection)." };
   }
 
-  const url = new URL(req.url || "/", `http://127.0.0.1:${port}`);
+  let url;
+  try {
+    url = new URL(req.url || "/", `http://127.0.0.1:${port}`);
+  } catch {
+    return { ok: false, status: 400, reason: "Malformed WebSocket request URL." };
+  }
   if (url.pathname !== "/bridge") {
     return { ok: false, status: 404, reason: "Not Found." };
   }
@@ -48,10 +53,20 @@ export function validateUpgradeHeaders(req, { port, allowedExtensionId = "" }) {
     return { ok: false, status: 403, reason: "Forbidden Origin: only Chrome or Firefox extensions may connect." };
   }
   const extensionId = match[1].toLowerCase();
-  const allowedIds = String(allowedExtensionId || "")
+  const rawPin = String(allowedExtensionId || "").trim();
+  const allowedIds = rawPin
     .split(",")
-    .map((s) => s.trim().toLowerCase())
+    .map((s) =>
+      s
+        .trim()
+        .toLowerCase()
+        .replace(/^(?:chrome|moz)-extension:\/\//, "")
+        .replace(/\/+$/, "")
+    )
     .filter(Boolean);
+  if (rawPin.length > 0 && allowedIds.length === 0) {
+    return { ok: false, status: 403, reason: "Invalid CHROME_MCP_EXTENSION_ID configuration." };
+  }
   if (allowedIds.length > 0 && !allowedIds.includes(extensionId)) {
     return { ok: false, status: 403, reason: "Extension ID does not match CHROME_MCP_EXTENSION_ID." };
   }
@@ -330,6 +345,11 @@ export class ExtensionBridge {
             if (this.activeClient && this.activeClient !== ws) {
               const old = this.activeClient;
               this.activeClient = null;
+              for (const [id, waiter] of this.pending) {
+                clearTimeout(waiter.timer);
+                waiter.reject(new Error("Superseded by newer extension connection."));
+                this.pending.delete(id);
+              }
               old.close(1000, "Superseded by newer extension connection");
             }
 
@@ -338,7 +358,7 @@ export class ExtensionBridge {
             this.activeExtensionVersion = String(msg.version || "unknown").slice(0, 32);
             this.connectedAt = new Date().toISOString();
             this.logger(`[bridge] Authenticated Chrome extension ${check.extensionId} (v${this.activeExtensionVersion}).`);
-            ws.sendJson({ type: "auth_ok", serverVersion: "1.0.0", port: actualPort });
+            ws.sendJson({ type: "auth_ok", serverVersion: "2.2.1", port: actualPort });
             return;
           }
 

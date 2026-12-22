@@ -19,7 +19,7 @@ import { TOOL_DEFINITIONS, validateToolCall } from "./tools-schema.mjs";
 import { ExtensionBridge } from "./ws-bridge.mjs";
 
 const SERVER_NAME = "antigravity-chrome";
-const SERVER_VERSION = "1.3.1";
+const SERVER_VERSION = "2.2.1";
 const SUPPORTED_PROTOCOL_VERSION = "2025-03-26";
 
 function logErr(msg) {
@@ -250,7 +250,7 @@ function printHelp() {
       "Environment Variables:",
       "  CHROME_MCP_PORT          Loopback WebSocket port (1024-65535, default: 18765)",
       "  CHROME_MCP_TOKEN         Optional custom pairing token (>= 16 chars; avoids writing token file)",
-      "  CHROME_MCP_EXTENSION_ID  Optional 32-char Chrome Extension ID to pin WebSocket Origin strictly",
+      "  CHROME_MCP_EXTENSION_ID  Optional extension ID(s) to pin WebSocket Origin (Chrome/Opera/Brave/Edge 32-char ID or Firefox UUID, comma-separated)",
       "",
     ].join("\n")
   );

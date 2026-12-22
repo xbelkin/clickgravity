@@ -536,7 +536,7 @@ export function injectedShowHud(payload) {
     shadow.append(style, root);
 
     const escHandler = (ev) => {
-      if (ev.key === "Escape" && host.__mcpActive) {
+      if (ev.isTrusted && ev.key === "Escape" && host.__mcpActive && !host.__mcpPaused) {
         triggerAbort();
       }
     };
@@ -698,7 +698,9 @@ export function injectedSetOfMarkShow(options) {
     gx_subzero: { p1: "#00f0ff", text: "#031d26" },
     gx_acid:    { p1: "#b8ff00", text: "#142100" },
   };
-  const pal = PALETTES[options?.accentColor] || PALETTES.violet;
+  const pal = Object.prototype.hasOwnProperty.call(PALETTES, options?.accentColor)
+    ? PALETTES[options.accentColor]
+    : PALETTES.violet;
 
   const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
   const vh = window.innerHeight || document.documentElement.clientHeight || 800;
@@ -716,26 +718,55 @@ export function injectedSetOfMarkShow(options) {
 
   const placed = [];
   let count = 0;
+  let totalRefs = 0;
+
+  const isHiddenCheckable = (node, s, r) => {
+    if (!s || s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) === 0) return true;
+    if (r.width <= 0 || r.height <= 0) return true;
+    if (node.tagName.toLowerCase() === "input") {
+      const t = (node.getAttribute("type") || "").toLowerCase();
+      if (
+        (t === "radio" || t === "checkbox") &&
+        (r.width <= 1 ||
+          r.height <= 1 ||
+          s.clip === "rect(0px, 0px, 0px, 0px)" ||
+          s.clipPath === "inset(50%)")
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   const findVisibleProxy = (el) => {
     const win = el.ownerDocument?.defaultView || window;
+    const isProxyVisible = (cand) => {
+      if (!cand) return false;
+      const cs = win.getComputedStyle(cand);
+      if (!cs || cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) return false;
+      const cr = cand.getBoundingClientRect();
+      return cr.width > 0 && cr.height > 0;
+    };
     const tag = el.tagName.toLowerCase();
     if (tag === "input") {
       const t = (el.getAttribute("type") || "").toLowerCase();
       if (t === "radio" || t === "checkbox") {
-        if (el.labels && el.labels[0]) return el.labels[0];
+        if (el.labels) {
+          for (const lbl of el.labels) {
+            if (isProxyVisible(lbl)) return lbl;
+          }
+        }
         if (el.id) {
-          const lbl = el.ownerDocument?.querySelector?.(`label[for="${CSS.escape(el.id)}"]`);
-          if (lbl) return lbl;
+          const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : el.ownerDocument;
+          const lbl = rootNode?.querySelector?.(`label[for="${CSS.escape(el.id)}"]`);
+          if (isProxyVisible(lbl)) return lbl;
         }
         const parentLbl = el.closest("label");
-        if (parentLbl) return parentLbl;
-        if (el.parentElement) return el.parentElement;
+        if (isProxyVisible(parentLbl)) return parentLbl;
+        if (isProxyVisible(el.parentElement)) return el.parentElement;
       }
     }
-    const s = win.getComputedStyle(el);
-    if (!s || s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) === 0) return null;
-    return el;
+    return isProxyVisible(el) ? el : null;
   };
 
   const scan = (root, offsetX, offsetY) => {
@@ -748,11 +779,12 @@ export function injectedSetOfMarkShow(options) {
     for (const el of nodes) {
       const ref = el.getAttribute("data-mcp-pilot-ref");
       if (!ref) continue;
+      totalRefs += 1;
       const win = el.ownerDocument?.defaultView || window;
       let target = el;
       const s = win.getComputedStyle(el);
       let r = el.getBoundingClientRect();
-      if (!s || s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) === 0 || r.width <= 0 || r.height <= 0) {
+      if (isHiddenCheckable(el, s, r)) {
         const proxy = findVisibleProxy(el);
         if (!proxy) continue;
         target = proxy;
@@ -789,8 +821,12 @@ export function injectedSetOfMarkShow(options) {
         try {
           const idoc = el.contentDocument;
           if (idoc) {
+            const win = el.ownerDocument?.defaultView || window;
+            const style = win.getComputedStyle(el);
             const ir = el.getBoundingClientRect();
-            scan(idoc, offsetX + ir.left, offsetY + ir.top);
+            if (style && style.display !== "none" && style.visibility !== "hidden" && ir.width > 0 && ir.height > 0) {
+              scan(idoc, offsetX + ir.left, offsetY + ir.top);
+            }
           }
         } catch {}
       }
@@ -799,7 +835,7 @@ export function injectedSetOfMarkShow(options) {
 
   scan(document, 0, 0);
   (document.documentElement || document.body)?.appendChild(host);
-  return { ok: true, count };
+  return { ok: true, count, totalRefs };
 }
 
 /**
@@ -893,6 +929,18 @@ export function injectedSnapshot(options) {
     }
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
+    if (el.tagName.toLowerCase() === "input") {
+      const type = (el.getAttribute("type") || "").toLowerCase();
+      if (
+        (type === "radio" || type === "checkbox") &&
+        (rect.width <= 1 ||
+          rect.height <= 1 ||
+          style.clip === "rect(0px, 0px, 0px, 0px)" ||
+          style.clipPath === "inset(50%)")
+      ) {
+        return false;
+      }
+    }
     if (includeViewportOnly) {
       const left = rect.left + offsetX;
       const top = rect.top + offsetY;
@@ -986,11 +1034,19 @@ export function injectedSnapshot(options) {
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     if (cx < 0 || cx > fvw || cy < 0 || cy > fvh) return false;
-    const topEl = doc.elementFromPoint?.(cx, cy);
-    if (!topEl) return false;
-    if (topEl.id === "__chrome_mcp_pilot_hud__" || topEl.id === "__chrome_mcp_pilot_som__") return false;
-    if (topEl === targetEl || targetEl.contains(topEl) || topEl.contains(targetEl)) return false;
-    return true;
+    let topEl = doc.elementFromPoint?.(cx, cy);
+    const seenRoots = new Set();
+    while (topEl) {
+      if (topEl.id === "__chrome_mcp_pilot_hud__" || topEl.id === "__chrome_mcp_pilot_som__") return false;
+      if (topEl === targetEl || targetEl.contains(topEl) || topEl.contains(targetEl)) return false;
+      const sr = topEl.shadowRoot;
+      if (!sr || seenRoots.has(sr) || typeof sr.elementFromPoint !== "function") break;
+      seenRoots.add(sr);
+      const deeper = sr.elementFromPoint(cx, cy);
+      if (!deeper || deeper === topEl) break;
+      topEl = deeper;
+    }
+    return Boolean(topEl);
   };
 
   const collected = [];
@@ -1154,8 +1210,12 @@ export function injectedSnapshot(options) {
         try {
           const idoc = el.contentDocument;
           if (idoc) {
+            const win = getWin(el);
+            const style = win.getComputedStyle(el);
             const ir = el.getBoundingClientRect();
-            visitRoot(idoc, offsetX + ir.left, offsetY + ir.top, true);
+            if (style && style.display !== "none" && style.visibility !== "hidden" && ir.width > 0 && ir.height > 0) {
+              visitRoot(idoc, offsetX + ir.left, offsetY + ir.top, true);
+            }
           }
         } catch {}
       }
@@ -1560,9 +1620,10 @@ export function injectedFillForm(options) {
           ? !["false", "0", "no", "off", ""].includes(field.value.trim().toLowerCase())
           : Boolean(field.value);
       if (el.checked !== desired) {
+        const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : doc;
         const lbl =
           (el.labels && el.labels[0]) ||
-          (el.id ? doc.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null) ||
+          (el.id ? rootNode?.querySelector?.(`label[for="${CSS.escape(el.id)}"]`) : null) ||
           el.closest("label");
         if (lbl) lbl.click();
         if (el.checked !== desired) {
@@ -1721,19 +1782,26 @@ export async function injectedSelect(options) {
       await new Promise((r) => setTimeout(r, 150));
     }
     const controlledId = el.getAttribute("aria-controls") || el.getAttribute("aria-owns");
-    const container = (controlledId && doc.getElementById(controlledId)) || (role === "listbox" ? el : doc);
+    const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : doc;
+    const container =
+      (controlledId && (rootNode.getElementById?.(controlledId) || doc.getElementById(controlledId))) ||
+      (role === "listbox" ? el : doc);
     let optionNodes = Array.from(container.querySelectorAll("[role='option']"));
-    if (optionNodes.length === 0) {
+    if (optionNodes.length === 0 && container !== doc) {
       optionNodes = Array.from(container.querySelectorAll("li"));
     }
     if (optionNodes.length === 0 && container !== doc) {
       optionNodes = Array.from(doc.querySelectorAll("[role='option']"));
     }
-    const hit = optionNodes.find((o) => {
-      const txt = (o.innerText || o.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-      const val = (o.getAttribute("data-value") || o.getAttribute("value") || "").toLowerCase();
-      return val === wantedLower || txt === wantedLower || txt.includes(wantedLower);
-    });
+    const meta = optionNodes.map((o) => ({
+      o,
+      txt: (o.innerText || o.textContent || "").replace(/\s+/g, " ").trim().toLowerCase(),
+      val: (o.getAttribute("data-value") || o.getAttribute("value") || "").toLowerCase(),
+    }));
+    const hit = (
+      meta.find((m) => m.val === wantedLower || m.txt === wantedLower) ||
+      (wantedLower.length > 0 ? meta.find((m) => m.txt.includes(wantedLower)) : null)
+    )?.o;
     if (!hit) {
       throw new Error(`Option "${wanted}" not found in custom ARIA dropdown.`);
     }

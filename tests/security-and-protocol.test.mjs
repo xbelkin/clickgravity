@@ -212,6 +212,36 @@ test("Security: blocks DNS rebinding, web page CSRF origins, wrong extension ID,
   assert.equal(ffMultiPin.ok, true);
   assert.equal(ffMultiPin.extensionId, ffUuid);
 
+  const prefixedPin = validateUpgradeHeaders(
+    {
+      url: "/bridge",
+      headers: {
+        host: `127.0.0.1:${port}`,
+        origin: `moz-extension://${ffUuid}`,
+        upgrade: "websocket",
+        "sec-websocket-key": "abc123",
+      },
+    },
+    { port, allowedExtensionId: `chrome-extension://${validExtId}/, moz-extension://${ffUuid}/` }
+  );
+  assert.equal(prefixedPin.ok, true);
+  assert.equal(prefixedPin.extensionId, ffUuid);
+
+  const chromePrefixedPin = validateUpgradeHeaders(
+    {
+      url: "/bridge",
+      headers: {
+        host: `127.0.0.1:${port}`,
+        origin: `chrome-extension://${validExtId}`,
+        upgrade: "websocket",
+        "sec-websocket-key": "abc123",
+      },
+    },
+    { port, allowedExtensionId: `chrome-extension://${validExtId}/, moz-extension://${ffUuid}` }
+  );
+  assert.equal(chromePrefixedPin.ok, true);
+  assert.equal(chromePrefixedPin.extensionId, validExtId);
+
   const ffBad = validateUpgradeHeaders(
     {
       url: "/bridge",
@@ -226,6 +256,40 @@ test("Security: blocks DNS rebinding, web page CSRF origins, wrong extension ID,
   );
   assert.equal(ffBad.ok, false);
   assert.equal(ffBad.status, 403);
+
+  // 7. Malformed/empty CHROME_MCP_EXTENSION_ID pins fail closed (403)
+  for (const badPin of ["chrome-extension://", "moz-extension:///", " , , "]) {
+    const res = validateUpgradeHeaders(
+      {
+        url: "/bridge",
+        headers: {
+          host: `127.0.0.1:${port}`,
+          origin: `chrome-extension://${validExtId}`,
+          upgrade: "websocket",
+          "sec-websocket-key": "abc123",
+        },
+      },
+      { port, allowedExtensionId: badPin }
+    );
+    assert.equal(res.ok, false, `Expected pin "${badPin}" to fail closed`);
+    assert.equal(res.status, 403);
+  }
+
+  // 8. Malformed WebSocket request URL returns 400 instead of throwing
+  const malformedUrl = validateUpgradeHeaders(
+    {
+      url: "http://[bad/bridge",
+      headers: {
+        host: `127.0.0.1:${port}`,
+        origin: `chrome-extension://${validExtId}`,
+        upgrade: "websocket",
+        "sec-websocket-key": "abc123",
+      },
+    },
+    { port }
+  );
+  assert.equal(malformedUrl.ok, false);
+  assert.equal(malformedUrl.status, 400);
 });
 
 test("Security: blocks javascript:, file://, chrome://, and data: URLs in tool calls", () => {
@@ -448,6 +512,53 @@ test("End-to-end: WebSocket auth enforcement and MCP JSON-RPC 2.0 tool execution
   }
 });
 
+test("Regression: superseding WebSocket rejects in-flight pending requests immediately", async () => {
+  const token = crypto.randomBytes(32).toString("hex");
+  const chromeId = "abcdefghijklmnopabcdefghijklmnop";
+  const ffUuid = "550e8400-e29b-41d4-a716-446655440000";
+  const bridge = new ExtensionBridge({
+    port: 0,
+    token,
+    allowedExtensionId: `${chromeId},${ffUuid}`,
+  });
+  const port = await bridge.start();
+
+  const connectAndAuth = async (origin) => {
+    const conn = await openRawUpgrade({ port, origin });
+    assert.equal(conn.upgraded, true);
+    let buf = conn.head || Buffer.alloc(0);
+    const authOk = new Promise((resolve) => {
+      conn.socket.on("data", (chunk) => {
+        buf = Buffer.concat([buf, chunk]);
+        const parsed = decodeServerFrames(buf);
+        buf = parsed.remaining;
+        for (const frame of parsed.frames) {
+          if (frame.opcode !== 0x1) continue;
+          const msg = JSON.parse(frame.text);
+          if (msg.type === "auth_ok") resolve(msg);
+        }
+      });
+    });
+    conn.socket.write(makeMaskedClientFrame(JSON.stringify({ type: "auth", token, version: "2.2.1" })));
+    const okMsg = await authOk;
+    assert.equal(okMsg.serverVersion, "2.2.1");
+    return conn;
+  };
+
+  try {
+    const conn1 = await connectAndAuth(`chrome-extension://${chromeId}`);
+    const pendingCall = bridge.callExtension("browser_read_page", {}, { timeoutMs: 10_000 });
+    const pendingAssertion = assert.rejects(() => pendingCall, /Superseded by newer extension connection/);
+    const conn2 = await connectAndAuth(`moz-extension://${ffUuid}`);
+
+    await pendingAssertion;
+    conn1.socket.destroy();
+    conn2.socket.destroy();
+  } finally {
+    await bridge.stop();
+  }
+});
+
 test("Static Audit: Manifest V3 compliance, zero dependencies, valid PNG icons, zero eval/shell", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(pkg.dependencies, undefined, "Server must have zero third-party runtime dependencies");
@@ -524,4 +635,47 @@ test("Static Audit: Manifest V3 compliance, zero dependencies, valid PNG icons, 
   assert.match(html, /id="btn-close-ai-tabs"/, "Expected one-click close AI tabs button in sidepanel.html");
   assert.match(html, /id="chk-bg-tabs"/, "Expected background tabs toggle in sidepanel.html");
   assert.match(html, /id="select-domain-mode"/, "Expected domain policy mode selector in sidepanel.html");
+
+  // Verify v2.2.1 security & compatibility regression invariants
+  const domSrc = fs.readFileSync(path.join(ROOT, "extension", "background", "dom-actions.js"), "utf8");
+  assert.match(swSrc, /args\.closeTabOnDone\s*!==\s*true/, "Expected closeTabOnDone workflows to be non-read-only");
+  assert.match(swSrc, /if\s*\(merged\.accentColor\s*===\s*"lime"\)\s*\{\s*merged\.accentColor\s*=\s*"gx_acid";/, "Expected legacy lime -> gx_acid migration in getSettings()");
+  assert.match(swSrc, /assertTabAccessible\(existing,\s*settings\)/, "Expected assertTabAccessible on switch/close tab");
+  assert.match(swSrc, /assertTabAccessible\(finalTab,\s*settings\)/, "Expected assertTabAccessible after navigation/reload");
+  assert.match(swSrc, /assertTabAccessible\(loadedTab\s*\|\|\s*afterTab,\s*settings\)/, "Expected assertTabAccessible after click-triggered navigation");
+  assert.match(swSrc, /isHudTabPermitted/, "Expected domain/payment guard filtering on HUD sync/preview");
+  assert.match(swSrc, /PAUSE_WAIT_LIMIT_MS\s*=\s*50_000/, "Expected workflow/batch pause timeout below 60s MCP limit");
+  assert.match(swSrc, /executionResult\?\.isPassword\s*!==\s*false/, "Expected unconditional browser_type redaction when DOM isPassword is unknown");
+  assert.match(swSrc, /waitIfPausedOrAbort\(`Workflow at step #\$\{i \+ 1\}`,\s*requestDeadline\)/, "Expected shared requestDeadline in workflow pause checks");
+  assert.match(swSrc, /waitIfPausedOrAbort\("browser_batch_read",\s*requestDeadline\)/, "Expected shared requestDeadline in batch_read pause checks");
+  assert.match(swSrc, /ok:\s*!abortReason/, "Expected browser_batch_read to return ok: false when aborted");
+  assert.match(swSrc, /TAB_ALLOWED_MESSAGES\s*=\s*new Set\(\["HUD_PAUSE",\s*"HUD_RESUME",\s*"HUD_ABORT"\]\)/, "Expected explicit tab-sender allowlist in onMessage");
+  assert.match(swSrc, /sender\?\.id\s*!==\s*chrome\.runtime\.id/, "Expected sender.id check in onMessage");
+  assert.match(swSrc, /if\s*\(sender\.tab\s*&&\s*!TAB_ALLOWED_MESSAGES\.has\(message\?\.type\)\)/, "Expected sender.tab guard for privileged messages");
+  assert.match(domSrc, /if\s*\(ev\.isTrusted\s*&&\s*ev\.key\s*===\s*"Escape"/, "Expected ev.isTrusted guard in HUD Escape handler");
+
+  // Round 3 security & reliability regression assertions
+  assert.match(swSrc, /function assertTabAccessible\(tab,\s*settings\)\s*\{[\s\S]*?if\s*\(tab\?\.pendingUrl\)\s*\{\s*assertUrlPermitted\(tab\.pendingUrl,\s*settings\);/, "Expected pendingUrl check in assertTabAccessible");
+  assert.match(swSrc, /chrome\.tabs\.query\(\{\s*windowId:\s*tab\.windowId,\s*active:\s*true\s*\}\)/, "Expected active tab re-check before captureVisibleTab");
+  assert.equal((swSrc.match(/capturedTab\s*=\s*await assertActiveTarget\(\);/g) || []).length, 2, "Expected assertActiveTarget() before both annotated and non-annotated captureVisibleTab calls");
+  assert.match(swSrc, /s\.params\?\.url/, "Expected confirm-mode workflowHint to include step URLs");
+  assert.match(swSrc, /isHudTabPermitted\(liveTab\.url,\s*settings\)/, "Expected isHudTabPermitted guard on workflow lastMeta refresh");
+  assert.equal((swSrc.match(/await waitIfPausedOrAbort\("browser_batch_read",\s*requestDeadline\);/g) || []).length, 2, "Expected both pre-open and post-load waitIfPausedOrAbort checks in browser_batch_read");
+  assert.match(swSrc, /async function triggerKillSwitch\(\)\s*\{\s*disconnectBridge\("Kill Switch activated"\);\s*await updateRuntimeState\(\{[\s\S]*?killSwitchActive:\s*true,[\s\S]*?\}\);[\s\S]*?await clearHudOnActiveTabs\(\);/, "Expected disconnectBridge + killSwitchActive persistence before clearHudOnActiveTabs in triggerKillSwitch");
+
+  // Round 4 security & reliability regression assertions
+  assert.match(swSrc, /if\s*\(msg\.type\s*===\s*"auth_ok"\)\s*\{\s*if\s*\(socket\s*!==\s*ws\)\s*return;/, "Expected stale-socket guard at top of auth_ok handler");
+  assert.match(swSrc, /Number\(somRes\?\.totalRefs\s*\?\?\s*0\)\s*===\s*0/, "Expected browser_screenshot to check totalRefs before re-snapshotting");
+  assert.match(domSrc, /return\s*\{\s*ok:\s*true,\s*count,\s*totalRefs\s*\};/, "Expected injectedSetOfMarkShow to return totalRefs");
+  assert.match(domSrc, /optionNodes\.length\s*===\s*0\s*&&\s*container\s*!==\s*doc[\s\S]*?querySelectorAll\("li"\)/, "Expected injectedSelect li fallback to be scoped when container !== doc");
+  assert.match(domSrc, /wantedLower\.length\s*>\s*0\s*\?\s*meta\.find\(\(m\)\s*=>\s*m\.txt\.includes\(wantedLower\)\)/, "Expected non-empty guard before substring option matching in injectedSelect");
+  assert.match(swSrc, /if\s*\(message\?\.type\s*===\s*"CONNECT"\)\s*\{[\s\S]*?candidateToken\.length\s*<\s*16[\s\S]*?candidatePort\s*<\s*1024[\s\S]*?saveSettings\(message\.payload\)[\s\S]*?killSwitchActive:\s*false/, "Expected CONNECT to validate token and port before saving settings or clearing killSwitchActive");
+
+  // Round 5 stale-socket & concurrent connectBridge() regression assertions
+  assert.match(swSrc, /let connectEpoch = 0;/, "Expected connectEpoch counter in service-worker.js");
+  assert.match(swSrc, /function disconnectBridge\(reason = ""\)\s*\{\s*connectEpoch \+= 1;\s*closeCurrentSocket\(reason\);\s*\}/, "Expected disconnectBridge() to bump connectEpoch before closing socket");
+  assert.match(swSrc, /const epoch = \+\+connectEpoch;[\s\S]*?if \(epoch !== connectEpoch[\s\S]*?closeCurrentSocket\("Reconnecting"\);\s*(?:\/\/[^\n]*\n\s*)?const wsUrl =/, "Expected connectBridge() to verify connectEpoch and close any active socket before opening WebSocket");
+  assert.match(swSrc, /ws\.addEventListener\("open",\s*\(\) => \{\s*if \(socket !== ws\)/, "Expected stale-socket guard in WebSocket open handler");
+  assert.match(swSrc, /if \(msg\.type === "auth_error"\)\s*\{\s*if \(socket !== ws\) return;[\s\S]*?await updateRuntimeState\([\s\S]*?\);\s*if \(socket !== ws\) return;\s*disconnectBridge\("Auth failed"\);/, "Expected stale-socket guards before and after await in auth_error handler");
+  assert.match(swSrc, /if \(msg\.type === "request" && msg\.id != null\)\s*\{\s*if \(socket !== ws\) return;/, "Expected stale-socket guard before executeTool() in request handler");
 });

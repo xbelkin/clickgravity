@@ -109,6 +109,7 @@ const I18N = {
     domainPlaceholderAllow: "github.com\nlocalhost",
     savePolicy: "保存安全策略",
     saved: "✓ 已保存",
+    prefSaved: "✓ 选项已自动保存",
     secAudit: "本地审计日志",
     auditRetention: "自动清理",
     ret1h: "保留 1 小时",
@@ -225,6 +226,7 @@ const I18N = {
     domainPlaceholderAllow: "github.com\nlocalhost",
     savePolicy: "Save Safety Policy",
     saved: "✓ Saved",
+    prefSaved: "✓ Option auto-saved",
     secAudit: "Local audit log",
     auditRetention: "Auto-clean",
     ret1h: "Keep 1h",
@@ -341,6 +343,7 @@ const I18N = {
     domainPlaceholderAllow: "github.com\nlocalhost",
     savePolicy: "Сохранить настройки",
     saved: "✓ Сохранено",
+    prefSaved: "✓ Параметр автосохранён",
     secAudit: "Локальный журнал действий",
     auditRetention: "Автоочистка",
     ret1h: "1 час",
@@ -471,6 +474,7 @@ let currentApprovalId = null;
 let latestLogs = [];
 let latestStatePayload = null;
 let initializedForm = false;
+let hydratedToken = false;
 let wasConnected = false;
 let dismissedQuickstart = false;
 let activeCursorStyle = "classic";
@@ -743,6 +747,11 @@ function renderState(payload) {
     els.chkAutoconnect.checked = settings.autoConnect !== false;
   }
 
+  if (!hydratedToken && settings && typeof settings.token === "string") {
+    hydratedToken = true;
+    els.inputToken.value = settings.token;
+  }
+
   if (!initializedForm && settings) {
     initializedForm = true;
     if (settings.uiLang === "ru" || settings.uiLang === "zh" || settings.uiLang === "en") {
@@ -750,9 +759,6 @@ function renderState(payload) {
     }
     applyLanguage();
     els.inputPort.value = String(settings.port || 18765);
-    if (typeof settings.token === "string") {
-      els.inputToken.value = settings.token;
-    }
     els.chkAutoconnect.checked = settings.autoConnect !== false;
     els.selectMode.value = settings.permissionMode || "full";
     updateModeDescription();
@@ -863,7 +869,7 @@ els.selectMaxTabs.addEventListener("change", async () => {
     type: "SAVE_SETTINGS",
     payload: { maxAiTabs: Number(els.selectMaxTabs.value) },
   });
-  if (res?.ok) flashPolicySaved();
+  if (res?.ok) flashPolicySaved(t("prefSaved"));
 });
 
 els.selectIdleClose.addEventListener("change", async () => {
@@ -871,7 +877,7 @@ els.selectIdleClose.addEventListener("change", async () => {
     type: "SAVE_SETTINGS",
     payload: { idleCloseMinutes: Number(els.selectIdleClose.value) },
   });
-  if (res?.ok) flashPolicySaved();
+  if (res?.ok) flashPolicySaved(t("prefSaved"));
 });
 
 els.chkBgTabs.addEventListener("change", async () => {
@@ -879,7 +885,7 @@ els.chkBgTabs.addEventListener("change", async () => {
     type: "SAVE_SETTINGS",
     payload: { backgroundTabs: els.chkBgTabs.checked },
   });
-  if (res?.ok) flashPolicySaved();
+  if (res?.ok) flashPolicySaved(t("prefSaved"));
 });
 
 els.selectHudStyle.addEventListener("change", async () => {
@@ -887,7 +893,7 @@ els.selectHudStyle.addEventListener("change", async () => {
     type: "SAVE_SETTINGS",
     payload: { hudStyle: els.selectHudStyle.value },
   });
-  if (res?.ok) flashPolicySaved();
+  if (res?.ok) flashPolicySaved(t("prefSaved"));
 });
 
 els.cursorPicker.addEventListener("click", async (ev) => {
@@ -898,7 +904,7 @@ els.cursorPicker.addEventListener("click", async (ev) => {
     type: "SAVE_SETTINGS",
     payload: { cursorStyle: activeCursorStyle },
   });
-  if (res?.ok) flashPolicySaved();
+  if (res?.ok) flashPolicySaved(t("prefSaved"));
 });
 
 els.colorPicker.addEventListener("click", async (ev) => {
@@ -909,7 +915,7 @@ els.colorPicker.addEventListener("click", async (ev) => {
     type: "SAVE_SETTINGS",
     payload: { accentColor: activeAccentColor },
   });
-  if (res?.ok) flashPolicySaved();
+  if (res?.ok) flashPolicySaved(t("prefSaved"));
 });
 
 els.selectDomainMode.addEventListener("change", () => {

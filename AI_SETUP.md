@@ -76,7 +76,7 @@ Output clearly:
    - **Firefox (MV3):** `<ABSOLUTE_PATH_TO_REPO>/dist/firefox/manifest.json` (temporary add-on via `about:debugging#/runtime/this-firefox`), or advise signing the `.zip` as *Unlisted* on `addons.mozilla.org` for permanent installation in release Firefox.
 2. The 64-character **Pairing Token** from Step 3.
 3. Brief 3-step user checklist:
-   1. Load the unpacked extension in `chrome://extensions` / `opera://extensions` / `brave://extensions` / `edge://extensions` (enable **Developer mode** → **Load unpacked**) or in Firefox `about:debugging#/runtime/this-firefox` (and click **Grant host permissions** inside the ClickGravity sidebar once).
+   1. Load the unpacked extension in `chrome://extensions` / `opera://extensions` / `brave://extensions` / `edge://extensions` (enable **Developer mode** → **Load unpacked**) or in Firefox `about:debugging#/runtime/this-firefox` (and click **Grant site access** inside the ClickGravity sidebar once).
    2. Refresh/restart the MCP client.
    3. Open the **ClickGravity** side panel, paste the **Pairing Token**, and click **Connect MCP** (green status dot = connected).
-4. **Optional hardening:** Ask the user to send back their browser extension ID (32-char ID on Chromium, or `moz-extension://<uuid>` Internal UUID on Firefox) so you can pin it via `"CHROME_MCP_EXTENSION_ID"` (comma-separated when using multiple browsers simultaneously).
+4. **Optional hardening:** Ask the user to send back their browser extension ID (32-char ID on Chromium, or the bare `<uuid>` Internal UUID on Firefox) so you can pin it via `"CHROME_MCP_EXTENSION_ID"` (comma-separated when using multiple browsers simultaneously; leading `chrome-extension://` or `moz-extension://` prefixes are also stripped automatically if pasted).

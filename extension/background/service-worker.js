@@ -89,6 +89,7 @@ const MAX_AUDIT_ENTRIES = 200;
 
 let socket = null;
 let heartbeatTimer = null;
+let connectEpoch = 0;
 const pendingApprovals = new Map();
 
 // Synchronous top-level MV3 setup (Chromium Side Panel or Firefox Sidebar)
@@ -203,7 +204,11 @@ function sanitizeSettingsPatch(raw = {}) {
 
 async function getSettings() {
   const { settings } = await chrome.storage.local.get({ settings: DEFAULT_SETTINGS });
-  return { ...DEFAULT_SETTINGS, ...(settings || {}) };
+  const merged = { ...DEFAULT_SETTINGS, ...(settings || {}) };
+  if (merged.accentColor === "lime") {
+    merged.accentColor = "gx_acid";
+  }
+  return merged;
 }
 
 async function saveSettings(partial) {
@@ -598,6 +603,8 @@ function redactArgsForAudit(tool, args, executionResult = null) {
       sel.includes("pass") || sel.includes("pwd") || sel.includes("secret") || sel.includes("token");
     if (executionResult?.isPassword || isSensitiveByName) {
       clone.text = "•••••• (password)";
+    } else if (executionResult?.isPassword !== false) {
+      clone.text = "•••••• (redacted)";
     } else if (typeof clone.text === "string" && clone.text.length > 48) {
       clone.text = `${clone.text.slice(0, 48)}… (${clone.text.length} chars)`;
     }
@@ -635,6 +642,9 @@ async function resolveTargetTab(tabId) {
 
 function assertTabAccessible(tab, settings) {
   assertUrlPermitted(tab?.url || "", settings);
+  if (tab?.pendingUrl) {
+    assertUrlPermitted(tab.pendingUrl, settings);
+  }
 }
 
 async function waitForTabComplete(tabId, timeoutMs = 20_000) {
@@ -707,7 +717,7 @@ async function runInTab(tabId, func, args = []) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/Missing host permission|Host permission|No host permission/i.test(msg)) {
       throw new Error(
-        "Missing site permission in Firefox. Click 'Grant site access' in the ClickGravity sidebar or enable website access in about:addons."
+        "Missing site permission in your browser. Click 'Grant site access' in the ClickGravity sidebar (Firefox) or enable website access in extension settings."
       );
     }
     throw err;
@@ -804,6 +814,14 @@ async function maybeShowHud(tabId, settings, zhText, enText, ruText, extra = {})
   } catch {}
 }
 
+function isHudTabPermitted(rawUrl, settings) {
+  return (
+    isAllowedHttpUrl(rawUrl) &&
+    !getDomainPolicyBlockReason(rawUrl, settings) &&
+    !matchesPaymentGuard(rawUrl, settings)
+  );
+}
+
 async function syncHudPauseStateOnActiveTabs(paused) {
   const settings = await getSettings();
   if (!settings.showHud) return;
@@ -812,7 +830,7 @@ async function syncHudPauseStateOnActiveTabs(paused) {
     const tabs = await chrome.tabs.query({ active: true });
     await Promise.all(
       tabs
-        .filter((t) => t.id && isAllowedHttpUrl(t.url))
+        .filter((t) => t.id && isHudTabPermitted(t.url, settings) && (!t.pendingUrl || isHudTabPermitted(t.pendingUrl, settings)))
         .map((t) =>
           runInTab(t.id, injectedShowHud, [
             {
@@ -838,7 +856,7 @@ async function previewHudOnActiveTabs(settings) {
     const tabs = await chrome.tabs.query({ active: true });
     await Promise.all(
       tabs
-        .filter((t) => t.id && isAllowedHttpUrl(t.url))
+        .filter((t) => t.id && isHudTabPermitted(t.url, settings) && (!t.pendingUrl || isHudTabPermitted(t.pendingUrl, settings)))
         .map((t) =>
           runInTab(t.id, injectedShowHud, [
             {
@@ -866,6 +884,32 @@ async function clearHudOnActiveTabs() {
   } catch {}
 }
 
+const PAUSE_WAIT_LIMIT_MS = 50_000;
+
+async function waitIfPausedOrAbort(label, requestDeadline = Date.now() + PAUSE_WAIT_LIMIT_MS) {
+  let liveState = await getRuntimeState();
+  const checkAbort = (s) => {
+    if (s.killSwitchActive) {
+      throw new Error(`${label} aborted because Kill Switch / Esc stop was triggered.`);
+    }
+    if (s.manuallyDisconnected || !socket || socket.readyState !== WebSocket.OPEN) {
+      throw new Error(`${label} aborted because the local MCP bridge disconnected.`);
+    }
+  };
+  checkAbort(liveState);
+  if (!liveState.paused) return;
+  while (liveState.paused && Date.now() < requestDeadline) {
+    await new Promise((r) => setTimeout(r, 300));
+    liveState = await getRuntimeState();
+    checkAbort(liveState);
+  }
+  if (liveState.paused) {
+    throw new Error(
+      `${label} stayed paused past the ${PAUSE_WAIT_LIMIT_MS / 1000}s window and timed out. Resume AI control and re-run the command.`
+    );
+  }
+}
+
 async function executeTool(tool, args = {}, { skipApproval = false, workflowProgress = null } = {}) {
   const [settings, state] = await Promise.all([getSettings(), getRuntimeState()]);
 
@@ -881,7 +925,9 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
   const isReadOnly =
     tool === "browser_run_workflow"
-      ? Array.isArray(args.steps) && args.steps.every((s) => READ_ONLY_TOOLS.has(`browser_${s.action}`))
+      ? args.closeTabOnDone !== true &&
+        Array.isArray(args.steps) &&
+        args.steps.every((s) => READ_ONLY_TOOLS.has(`browser_${s.action}`))
       : READ_ONLY_TOOLS.has(tool);
   if (settings.permissionMode === "readonly" && !isReadOnly) {
     throw new Error(`Tool "${tool}" is blocked because Antigravity-Chrome is in Read-Only mode.`);
@@ -945,9 +991,17 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     const previewTab = args.tabId
       ? await chrome.tabs.get(args.tabId).catch(() => null)
       : await resolveTargetTab(null).catch(() => null);
+    const previewTabId = args.tabId || previewTab?.id || null;
     const workflowHint =
       tool === "browser_run_workflow" && Array.isArray(args.steps)
-        ? `workflow(${args.steps.map((s) => s.action).join(" -> ")})`
+        ? `workflow(${args.steps
+            .map((s) => {
+              const details = [];
+              if (s.params?.url) details.push(s.params.url);
+              if (s.params?.tabId && s.params.tabId !== previewTabId) details.push(`tab:${s.params.tabId}`);
+              return details.length > 0 ? `${s.action}[${details.join(", ")}]` : s.action;
+            })
+            .join(" -> ")})`
         : `${tool} ${JSON.stringify(redactArgsForAudit(tool, args)).slice(0, 140)}`;
     await requestHumanApproval({
       tool,
@@ -965,26 +1019,15 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
     const summaries = [];
     let lastContentResult = null;
-    let lastMeta = { title: baseTab.title || "", url: baseTab.url || "" };
+    let lastMeta =
+      isHudTabPermitted(baseTab.url, settings) &&
+      (!baseTab.pendingUrl || isHudTabPermitted(baseTab.pendingUrl, settings))
+        ? { title: baseTab.title || "", url: baseTab.url || "" }
+        : {};
 
+    const requestDeadline = Date.now() + PAUSE_WAIT_LIMIT_MS;
     for (let i = 0; i < steps.length; i += 1) {
-      let liveState = await getRuntimeState();
-      if (liveState.killSwitchActive) {
-        throw new Error(`Workflow aborted at step #${i + 1} because Kill Switch / Esc stop was triggered.`);
-      }
-      if (liveState.paused) {
-        const pauseDeadline = Date.now() + 120_000;
-        while (liveState.paused && Date.now() < pauseDeadline) {
-          await new Promise((r) => setTimeout(r, 300));
-          liveState = await getRuntimeState();
-          if (liveState.killSwitchActive) {
-            throw new Error(`Workflow aborted at step #${i + 1} because Kill Switch / Esc stop was triggered.`);
-          }
-        }
-        if (liveState.paused) {
-          throw new Error(`Workflow paused at step #${i + 1} and timed out waiting for Resume (120s).`);
-        }
-      }
+      await waitIfPausedOrAbort(`Workflow at step #${i + 1}`, requestDeadline);
       const step = steps[i];
       const subTool = `browser_${step.action}`;
       const subArgs = { ...(step.params || {}), tabId: step.params?.tabId || currentTabId };
@@ -1038,8 +1081,16 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
     if (!closedTabOnDone && currentTabId) {
       const liveTab = await chrome.tabs.get(currentTabId).catch(() => null);
-      if (liveTab?.url) lastMeta.url = liveTab.url;
-      if (liveTab?.title) lastMeta.title = liveTab.title;
+      if (
+        liveTab &&
+        isHudTabPermitted(liveTab.url, settings) &&
+        (!liveTab.pendingUrl || isHudTabPermitted(liveTab.pendingUrl, settings))
+      ) {
+        if (liveTab.url) lastMeta.url = liveTab.url;
+        if (liveTab.title) lastMeta.title = liveTab.title;
+      } else {
+        lastMeta = {};
+      }
     }
 
     return {
@@ -1064,22 +1115,36 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     const selector = args.selector || "";
     const results = new Array(urls.length);
     let cursor = 0;
+    let abortReason = "";
+    const requestDeadline = Date.now() + PAUSE_WAIT_LIMIT_MS;
 
     const worker = async () => {
       while (cursor < urls.length) {
         const idx = cursor;
         cursor += 1;
         const targetUrl = urls[idx];
-        const liveState = await getRuntimeState();
-        if (liveState.killSwitchActive) {
-          results[idx] = { url: targetUrl, ok: false, error: "Aborted by Kill Switch." };
-          return;
+        if (abortReason) {
+          results[idx] = { url: targetUrl, ok: false, error: abortReason };
+          continue;
+        }
+        try {
+          await waitIfPausedOrAbort("browser_batch_read", requestDeadline);
+        } catch (err) {
+          abortReason = err instanceof Error ? err.message : String(err);
+          results[idx] = { url: targetUrl, ok: false, error: abortReason };
+          continue;
         }
         let createdTab = null;
         try {
           createdTab = await chrome.tabs.create({ url: targetUrl, active: false });
           await ensureAntigravityTabGroup(createdTab.id, settings);
           const loaded = await waitForTabComplete(createdTab.id, 18_000);
+          try {
+            await waitIfPausedOrAbort("browser_batch_read", requestDeadline);
+          } catch (err) {
+            abortReason = abortReason || (err instanceof Error ? err.message : String(err));
+            throw err;
+          }
           assertTabAccessible(loaded, settings);
           const extracted = await runInTab(createdTab.id, injectedReadPage, [
             { selector, maxChars, offset: 0 },
@@ -1108,7 +1173,8 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
     await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, () => worker()));
     return {
-      ok: true,
+      ok: !abortReason,
+      ...(abortReason ? { aborted: true, error: abortReason } : {}),
       count: results.length,
       pages: results,
     };
@@ -1128,6 +1194,10 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     await ensureAntigravityTabGroup(created.id, settings);
     await broadcastState();
     const finalTab = args.waitForLoad === false ? created : await waitForTabComplete(created.id);
+    assertUrlPermitted(finalTab?.url || args.url, settings);
+    if (finalTab?.pendingUrl) {
+      assertUrlPermitted(finalTab.pendingUrl, settings);
+    }
     await maybeShowHud(finalTab.id, settings, "已打开新标签页", "Opened tab", "Открыта вкладка");
     return {
       ok: true,
@@ -1142,8 +1212,7 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
   if (tool === "browser_switch_tab") {
     const existing = await chrome.tabs.get(args.tabId);
-    const domainErr = getDomainPolicyBlockReason(existing?.url || "", settings);
-    if (domainErr) throw new Error(domainErr);
+    assertTabAccessible(existing, settings);
 
     const tab = await chrome.tabs.update(args.tabId, { active: true });
     if (tab?.windowId) {
@@ -1154,8 +1223,7 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
   if (tool === "browser_close_tab") {
     const existing = await chrome.tabs.get(args.tabId);
-    const domainErr = getDomainPolicyBlockReason(existing?.url || "", settings);
-    if (domainErr) throw new Error(domainErr);
+    assertTabAccessible(existing, settings);
 
     await safeRemoveTabs([args.tabId]);
     await broadcastState();
@@ -1167,27 +1235,36 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
   const hudExtra = { progress: workflowProgress };
 
   if (tool === "browser_navigate") {
+    assertTabAccessible(tab, settings);
     assertUrlPermitted(args.url, settings);
 
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.update(tab.id, { url: args.url });
     const finalTab = args.waitForLoad === false ? await chrome.tabs.get(tab.id) : await waitForTabComplete(tab.id);
+    assertUrlPermitted(finalTab?.url || args.url, settings);
+    if (finalTab?.pendingUrl) {
+      assertUrlPermitted(finalTab.pendingUrl, settings);
+    }
     await maybeShowHud(finalTab.id, settings, "正在导航页面", "Navigated page", "Переход на страницу", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || args.url };
   }
 
   if (tool === "browser_go_back") {
+    assertTabAccessible(tab, settings);
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.goBack(tab.id);
     const finalTab = await waitForTabComplete(tab.id, 10_000);
+    assertTabAccessible(finalTab, settings);
     await maybeShowHud(finalTab.id, settings, "已返回上一页", "Navigated back", "Назад по истории", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || "" };
   }
 
   if (tool === "browser_go_forward") {
+    assertTabAccessible(tab, settings);
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.goForward(tab.id);
     const finalTab = await waitForTabComplete(tab.id, 10_000);
+    assertTabAccessible(finalTab, settings);
     await maybeShowHud(finalTab.id, settings, "已前进下一页", "Navigated forward", "Вперёд по истории", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || "" };
   }
@@ -1197,6 +1274,7 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.reload(tab.id, { bypassCache: Boolean(args.bypassCache) });
     const finalTab = await waitForTabComplete(tab.id, 15_000);
+    assertTabAccessible(finalTab, settings);
     await maybeShowHud(finalTab.id, settings, "已刷新页面", "Reloaded page", "Обновление страницы", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || "" };
   }
@@ -1210,15 +1288,26 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
       await chrome.tabs.update(tab.id, { active: true });
       await new Promise((r) => setTimeout(r, 120));
     }
+    const assertActiveTarget = async () => {
+      const [activeNow] = await chrome.tabs.query({ windowId: tab.windowId, active: true });
+      if (!activeNow || activeNow.id !== tab.id) {
+        throw new Error(
+          `Screenshot aborted because the active tab changed during capture (expected tab ${tab.id}).`
+        );
+      }
+      assertTabAccessible(activeNow, settings);
+      return activeNow;
+    };
     const format = args.format === "jpeg" ? "jpeg" : "png";
     let annotatedCount = null;
     let dataUrl;
+    let capturedTab;
     if (args.annotate === true) {
       try {
         let somRes = await runInTab(tab.id, injectedSetOfMarkShow, [
           { accentColor: settings.accentColor || "violet" },
         ]);
-        if (Number(somRes?.count ?? 0) === 0) {
+        if (Number(somRes?.totalRefs ?? 0) === 0) {
           await runInTab(tab.id, injectedSnapshot, [{ includeViewportOnly: true, compact: true }]);
           somRes = await runInTab(tab.id, injectedSetOfMarkShow, [
             { accentColor: settings.accentColor || "violet" },
@@ -1226,6 +1315,7 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
         }
         annotatedCount = Number(somRes?.count ?? 0);
         await new Promise((r) => setTimeout(r, 70));
+        capturedTab = await assertActiveTarget();
         dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
           format,
           ...(format === "jpeg" ? { quality: Math.min(Math.max(Number(args.quality) || 85, 10), 100) } : {}),
@@ -1234,18 +1324,19 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
         await runInTab(tab.id, injectedSetOfMarkHide, []).catch(() => {});
       }
     } else {
+      capturedTab = await assertActiveTarget();
       dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
         format,
         ...(format === "jpeg" ? { quality: Math.min(Math.max(Number(args.quality) || 85, 10), 100) } : {}),
       });
     }
     const base64 = dataUrl.replace(/^data:image\/[a-z]+;base64,/, "");
-    await maybeShowHud(tab.id, settings, "已捕获页面截图", "Captured screenshot", "Снят скриншот", hudExtra);
+    await maybeShowHud(capturedTab.id, settings, "已捕获页面截图", "Captured screenshot", "Снят скриншот", hudExtra);
     return {
       ok: true,
-      tabId: tab.id,
-      title: tab.title || "",
-      url: tab.url || "",
+      tabId: capturedTab.id,
+      title: capturedTab.title || "",
+      url: capturedTab.url || "",
       mimeType: format === "jpeg" ? "image/jpeg" : "image/png",
       ...(annotatedCount != null ? { annotatedCount } : {}),
       dataBase64: base64,
@@ -1273,6 +1364,7 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     const afterTab = await chrome.tabs.get(tab.id).catch(() => null);
     if (afterTab && (afterTab.status === "loading" || (afterTab.url && afterTab.url !== beforeUrl))) {
       const loadedTab = await waitForTabComplete(tab.id, 10_000).catch(() => afterTab);
+      assertTabAccessible(loadedTab || afterTab, settings);
       return {
         ...res,
         tabId: tab.id,
@@ -1359,7 +1451,7 @@ function stopHeartbeat() {
   }
 }
 
-function disconnectBridge(reason = "") {
+function closeCurrentSocket(reason = "") {
   stopHeartbeat();
   if (socket) {
     const old = socket;
@@ -1368,6 +1460,11 @@ function disconnectBridge(reason = "") {
       old.close(1000, reason || "User disconnected");
     } catch {}
   }
+}
+
+function disconnectBridge(reason = "") {
+  connectEpoch += 1;
+  closeCurrentSocket(reason);
 }
 
 async function connectBridge({ silent = false } = {}) {
@@ -1387,11 +1484,23 @@ async function connectBridge({ silent = false } = {}) {
     return { ok: true, alreadyConnected: true };
   }
 
-  disconnectBridge("Reconnecting");
+  const epoch = ++connectEpoch;
+  closeCurrentSocket("Reconnecting");
   await updateRuntimeState({
     connecting: !silent,
     ...(silent ? {} : { lastError: "", manuallyDisconnected: false }),
   });
+
+  if (epoch !== connectEpoch) {
+    return { ok: false, aborted: true };
+  }
+
+  const latestState = await getRuntimeState();
+  if (epoch !== connectEpoch || latestState.killSwitchActive || (silent && latestState.manuallyDisconnected)) {
+    return { ok: false, aborted: true };
+  }
+
+  closeCurrentSocket("Reconnecting");
 
   // STRICT SECURITY INVARIANT: Connect ONLY to 127.0.0.1 loopback, never pass token in URL
   const wsUrl = `ws://127.0.0.1:${port}/bridge`;
@@ -1399,6 +1508,12 @@ async function connectBridge({ silent = false } = {}) {
   socket = ws;
 
   ws.addEventListener("open", () => {
+    if (socket !== ws) {
+      try {
+        ws.close(1000, "Stale socket");
+      } catch {}
+      return;
+    }
     ws.send(
       JSON.stringify({
         type: "auth",
@@ -1417,6 +1532,13 @@ async function connectBridge({ silent = false } = {}) {
     }
 
     if (msg.type === "auth_ok") {
+      if (socket !== ws) return;
+      const liveState = await getRuntimeState();
+      if (socket !== ws) return;
+      if (liveState.killSwitchActive || liveState.manuallyDisconnected) {
+        disconnectBridge("Aborted by Kill Switch or Disconnect");
+        return;
+      }
       await updateRuntimeState({
         connected: true,
         connecting: false,
@@ -1435,16 +1557,19 @@ async function connectBridge({ silent = false } = {}) {
     }
 
     if (msg.type === "auth_error") {
+      if (socket !== ws) return;
       await updateRuntimeState({
         connected: false,
         connecting: false,
         lastError: msg.error || "Invalid Pairing Token.",
       });
+      if (socket !== ws) return;
       disconnectBridge("Auth failed");
       return;
     }
 
     if (msg.type === "request" && msg.id != null) {
+      if (socket !== ws) return;
       const started = Date.now();
       try {
         const result = await executeTool(msg.tool, msg.args);
@@ -1484,14 +1609,25 @@ async function connectBridge({ silent = false } = {}) {
     if (socket === ws) {
       socket = null;
       stopHeartbeat();
+      const superseded = typeof ev.reason === "string" && ev.reason.includes("Superseded");
+      if (superseded) {
+        await chrome.alarms.clear(RECONNECT_ALARM).catch(() => {});
+      }
       const cur = await getRuntimeState();
       await updateRuntimeState({
         connected: false,
         connecting: false,
         connectedAt: null,
+        ...(superseded ? { manuallyDisconnected: true } : {}),
         lastError:
           cur.lastError ||
-          (ev.code === 4003 ? "Pairing Token verification failed" : silent ? "" : ev.reason || ""),
+          (superseded
+            ? "Another browser extension connected to the local MCP bridge. Click Connect to switch back."
+            : ev.code === 4003
+              ? "Pairing Token verification failed"
+              : silent
+                ? ""
+                : ev.reason || ""),
       });
     }
   });
@@ -1514,13 +1650,7 @@ async function connectBridge({ silent = false } = {}) {
 }
 
 async function triggerKillSwitch() {
-  for (const [, waiter] of pendingApprovals) {
-    await waiter.resolve(false);
-  }
   disconnectBridge("Kill Switch activated");
-  await clearHudOnActiveTabs();
-  await chrome.alarms.clear(RECONNECT_ALARM);
-  await saveSettings({ autoConnect: false });
   await updateRuntimeState({
     connected: false,
     connecting: false,
@@ -1529,6 +1659,12 @@ async function triggerKillSwitch() {
     pendingApproval: null,
     lastError: "Kill Switch active: local bridge disconnected and all AI actions blocked.",
   });
+  for (const [, waiter] of pendingApprovals) {
+    await waiter.resolve(false);
+  }
+  await clearHudOnActiveTabs();
+  await chrome.alarms.clear(RECONNECT_ALARM);
+  await saveSettings({ autoConnect: false });
   await appendAuditLog({
     tool: "KILL_SWITCH",
     ok: true,
@@ -1611,9 +1747,19 @@ chrome.runtime.onConnect.addListener((port) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+const TAB_ALLOWED_MESSAGES = new Set(["HUD_PAUSE", "HUD_RESUME", "HUD_ABORT"]);
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     try {
+      if (sender?.id !== chrome.runtime.id) {
+        sendResponse({ ok: false, error: "Unauthorized message sender." });
+        return;
+      }
+      if (sender.tab && !TAB_ALLOWED_MESSAGES.has(message?.type)) {
+        sendResponse({ ok: false, error: `Message type "${message?.type}" is not allowed from tab scripts.` });
+        return;
+      }
       if (message?.type === "GET_STATE") {
         const [settings, runtimeState, aiTabStats] = await Promise.all([
           getSettings(),
@@ -1673,6 +1819,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
 
       if (message?.type === "CONNECT") {
+        const existingSettings = await getSettings();
+        const candidateToken =
+          typeof message.payload?.token === "string" ? message.payload.token.trim() : existingSettings.token;
+        if (!candidateToken || candidateToken.length < 16) {
+          throw new Error("Please enter the Pairing Token from your local MCP server first.");
+        }
+        const candidatePort =
+          message.payload?.port !== undefined ? Number(message.payload.port) : Number(existingSettings.port) || 18765;
+        if (!Number.isInteger(candidatePort) || candidatePort < 1024 || candidatePort > 65535) {
+          throw new Error("Port must be an integer between 1024 and 65535.");
+        }
         if (message.payload) {
           await saveSettings(message.payload);
         }
@@ -1698,16 +1855,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
 
       if (message?.type === "HUD_PAUSE" || message?.type === "PAUSE_AI") {
-        await updateRuntimeState({ paused: true });
-        await syncHudPauseStateOnActiveTabs(true);
+        const state = await updateRuntimeState({ paused: true });
+        if (state.connected && !state.killSwitchActive) {
+          await syncHudPauseStateOnActiveTabs(true);
+        }
         await appendAuditLog({ tool: "PAUSE_AI", ok: true, args: { source: message.type } });
         sendResponse({ ok: true });
         return;
       }
 
       if (message?.type === "HUD_RESUME" || message?.type === "RESUME_AI") {
-        await updateRuntimeState({ paused: false });
-        await syncHudPauseStateOnActiveTabs(false);
+        const state = await updateRuntimeState({ paused: false });
+        if (state.connected && !state.killSwitchActive) {
+          await syncHudPauseStateOnActiveTabs(false);
+        }
         await appendAuditLog({ tool: "RESUME_AI", ok: true, args: { source: message.type } });
         sendResponse({ ok: true });
         return;

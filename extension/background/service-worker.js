@@ -22,6 +22,8 @@ import {
   injectedReadPage,
   injectedScroll,
   injectedSelect,
+  injectedSetOfMarkHide,
+  injectedSetOfMarkShow,
   injectedShowHud,
   injectedSnapshot,
   injectedType,
@@ -33,6 +35,7 @@ const DEFAULT_SETTINGS = {
   autoConnect: true,
   permissionMode: "full", // "full" | "confirm" | "readonly"
   showHud: true,
+  hudStyle: "notch", // "notch" (A) | "instrument" (C) | "corner" (D)
   autoTabGroup: true,
   maxAiTabs: 3, // 0 = unlimited, 1 | 2 | 3 | 5
   idleCloseMinutes: 0, // 0 = off, 5 | 15 | 30
@@ -107,6 +110,9 @@ function sanitizeSettingsPatch(raw = {}) {
   if (raw.showHud !== undefined) {
     clean.showHud = Boolean(raw.showHud);
   }
+  if (["notch", "instrument", "corner"].includes(raw.hudStyle)) {
+    clean.hudStyle = raw.hudStyle;
+  }
   if (raw.autoTabGroup !== undefined) {
     clean.autoTabGroup = Boolean(raw.autoTabGroup);
   }
@@ -173,6 +179,7 @@ async function getRuntimeState() {
     runtimeState: {
       connected: false,
       connecting: false,
+      paused: false,
       killSwitchActive: false,
       manuallyDisconnected: false,
       lastError: "",
@@ -224,21 +231,27 @@ async function updateActionBadge(state) {
       await chrome.action.setBadgeText({ text: "×" });
       await chrome.action.setBadgeBackgroundColor({ color: "#e11d48" });
       await chrome.action.setBadgeTextColor?.({ color: "#ffffff" });
-      await chrome.action.setTitle({ title: "Antigravity-Chrome · 已急停（点击打开侧边栏解除）" });
+      await chrome.action.setTitle({ title: "ClickGravity · Экстренный стоп (нажми, чтобы снять)" });
+    } else if (state.paused && state.connected) {
+      await chrome.action.setIcon({ path: ONLINE_ACTION_ICONS });
+      await chrome.action.setBadgeText({ text: "||" });
+      await chrome.action.setBadgeBackgroundColor({ color: "#d97706" });
+      await chrome.action.setBadgeTextColor?.({ color: "#ffffff" });
+      await chrome.action.setTitle({ title: "ClickGravity · Пауза (управление у тебя)" });
     } else if (state.connected) {
       await chrome.action.setIcon({ path: ONLINE_ACTION_ICONS });
       await chrome.action.setBadgeText({ text: "" });
-      await chrome.action.setTitle({ title: "Antigravity-Chrome · 已连接（本机 MCP 在线）" });
+      await chrome.action.setTitle({ title: "ClickGravity · Подключено к локальному MCP" });
     } else if (state.connecting) {
       await chrome.action.setIcon({ path: DEFAULT_ACTION_ICONS });
       await chrome.action.setBadgeText({ text: "·" });
       await chrome.action.setBadgeBackgroundColor({ color: "#4f46d9" });
       await chrome.action.setBadgeTextColor?.({ color: "#ffffff" });
-      await chrome.action.setTitle({ title: "Antigravity-Chrome · 正在连接本机 MCP..." });
+      await chrome.action.setTitle({ title: "ClickGravity · Подключение к MCP…" });
     } else {
       await chrome.action.setIcon({ path: DEFAULT_ACTION_ICONS });
       await chrome.action.setBadgeText({ text: "" });
-      await chrome.action.setTitle({ title: "Antigravity-Chrome · 反重力 Net.Coffee 优化版" });
+      await chrome.action.setTitle({ title: "ClickGravity · Мост браузера для Antigravity" });
     }
   } catch {}
 }
@@ -720,13 +733,44 @@ async function ensureAntigravityTabGroup(tabId, settings) {
   }
 }
 
-async function maybeShowHud(tabId, settings, zhText, enText, ruText) {
+async function maybeShowHud(tabId, settings, zhText, enText, ruText, extra = {}) {
   if (!settings.showHud) return;
   const lang = resolveUiLang(settings);
   const action =
     lang === "ru" ? ruText || enText || zhText : lang === "en" ? enText || zhText : zhText || enText;
   try {
-    await runInTab(tabId, injectedShowHud, [{ action, lang }]);
+    await runInTab(tabId, injectedShowHud, [
+      {
+        action,
+        lang,
+        hudStyle: settings.hudStyle || "notch",
+        paused: Boolean(extra.paused),
+        progress: extra.progress || null,
+      },
+    ]);
+  } catch {}
+}
+
+async function syncHudPauseStateOnActiveTabs(paused) {
+  const settings = await getSettings();
+  if (!settings.showHud) return;
+  const lang = resolveUiLang(settings);
+  try {
+    const tabs = await chrome.tabs.query({ active: true });
+    await Promise.all(
+      tabs
+        .filter((t) => t.id && isAllowedHttpUrl(t.url))
+        .map((t) =>
+          runInTab(t.id, injectedShowHud, [
+            {
+              action: paused ? "" : lang === "ru" ? "Управление возвращено AI" : lang === "en" ? "AI resumed" : "已恢复 AI",
+              lang,
+              hudStyle: settings.hudStyle || "notch",
+              paused: Boolean(paused),
+            },
+          ]).catch(() => {})
+        )
+    );
   } catch {}
 }
 
@@ -741,11 +785,17 @@ async function clearHudOnActiveTabs() {
   } catch {}
 }
 
-async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
+async function executeTool(tool, args = {}, { skipApproval = false, workflowProgress = null } = {}) {
   const [settings, state] = await Promise.all([getSettings(), getRuntimeState()]);
 
   if (state.killSwitchActive && tool !== "browser_status") {
-    throw new Error("Kill Switch is active. Disable Kill Switch in Antigravity-Chrome Side Panel to resume.");
+    throw new Error("Kill Switch is active. Disable Kill Switch in ClickGravity Side Panel to resume.");
+  }
+
+  if (state.paused && tool !== "browser_status" && tool !== "browser_list_tabs") {
+    throw new Error(
+      "AI control is paused by the user (ClickGravity). Click Resume in the page banner or Side Panel to continue."
+    );
   }
 
   const isReadOnly =
@@ -774,6 +824,8 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
       idleCloseMinutes: Number(settings.idleCloseMinutes ?? 0),
       managedAiTabCount: aiTabStats.managedCount,
       aiTabCount: aiTabStats.closeableCount,
+      paused: Boolean(state.paused),
+      hudStyle: settings.hudStyle || "notch",
       killSwitchActive: state.killSwitchActive,
       denylistCount: settings.denylist.length,
       activeTab: tab ? { tabId: tab.id, title: tab.title, url: tab.url } : null,
@@ -833,16 +885,32 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
     let lastMeta = { title: baseTab.title || "", url: baseTab.url || "" };
 
     for (let i = 0; i < steps.length; i += 1) {
-      const liveState = await getRuntimeState();
+      let liveState = await getRuntimeState();
       if (liveState.killSwitchActive) {
         throw new Error(`Workflow aborted at step #${i + 1} because Kill Switch / Esc stop was triggered.`);
+      }
+      if (liveState.paused) {
+        const pauseDeadline = Date.now() + 120_000;
+        while (liveState.paused && Date.now() < pauseDeadline) {
+          await new Promise((r) => setTimeout(r, 300));
+          liveState = await getRuntimeState();
+          if (liveState.killSwitchActive) {
+            throw new Error(`Workflow aborted at step #${i + 1} because Kill Switch / Esc stop was triggered.`);
+          }
+        }
+        if (liveState.paused) {
+          throw new Error(`Workflow paused at step #${i + 1} and timed out waiting for Resume (120s).`);
+        }
       }
       const step = steps[i];
       const subTool = `browser_${step.action}`;
       const subArgs = { ...(step.params || {}), tabId: step.params?.tabId || currentTabId };
 
       try {
-        const res = await executeTool(subTool, subArgs, { skipApproval: true });
+        const res = await executeTool(subTool, subArgs, {
+          skipApproval: true,
+          workflowProgress: { current: i + 1, total: steps.length },
+        });
         if (res?.tabId) currentTabId = res.tabId;
         if (res?.url) lastMeta.url = res.url;
         if (res?.title) lastMeta.title = res.title;
@@ -1007,13 +1075,15 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
 
   const tab = await resolveTargetTab(args.tabId);
 
+  const hudExtra = { progress: workflowProgress };
+
   if (tool === "browser_navigate") {
     assertUrlPermitted(args.url, settings);
 
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.update(tab.id, { url: args.url });
     const finalTab = args.waitForLoad === false ? await chrome.tabs.get(tab.id) : await waitForTabComplete(tab.id);
-    await maybeShowHud(finalTab.id, settings, "正在导航页面", "Navigated page", "Переход на страницу");
+    await maybeShowHud(finalTab.id, settings, "正在导航页面", "Navigated page", "Переход на страницу", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || args.url };
   }
 
@@ -1021,7 +1091,7 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.goBack(tab.id);
     const finalTab = await waitForTabComplete(tab.id, 10_000);
-    await maybeShowHud(finalTab.id, settings, "已返回上一页", "Navigated back", "Назад по истории");
+    await maybeShowHud(finalTab.id, settings, "已返回上一页", "Navigated back", "Назад по истории", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || "" };
   }
 
@@ -1029,7 +1099,7 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.goForward(tab.id);
     const finalTab = await waitForTabComplete(tab.id, 10_000);
-    await maybeShowHud(finalTab.id, settings, "已前进下一页", "Navigated forward", "Вперёд по истории");
+    await maybeShowHud(finalTab.id, settings, "已前进下一页", "Navigated forward", "Вперёд по истории", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || "" };
   }
 
@@ -1038,7 +1108,7 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
     await ensureAntigravityTabGroup(tab.id, settings);
     await chrome.tabs.reload(tab.id, { bypassCache: Boolean(args.bypassCache) });
     const finalTab = await waitForTabComplete(tab.id, 15_000);
-    await maybeShowHud(finalTab.id, settings, "已刷新页面", "Reloaded page", "Обновление страницы");
+    await maybeShowHud(finalTab.id, settings, "已刷新页面", "Reloaded page", "Обновление страницы", hudExtra);
     return { ok: true, tabId: finalTab.id, title: finalTab.title || "", url: finalTab.url || "" };
   }
 
@@ -1052,77 +1122,102 @@ async function executeTool(tool, args = {}, { skipApproval = false } = {}) {
       await new Promise((r) => setTimeout(r, 120));
     }
     const format = args.format === "jpeg" ? "jpeg" : "png";
-    const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
-      format,
-      ...(format === "jpeg" ? { quality: Math.min(Math.max(Number(args.quality) || 85, 10), 100) } : {}),
-    });
+    let annotatedCount = null;
+    let dataUrl;
+    if (args.annotate === true) {
+      try {
+        await runInTab(tab.id, injectedSnapshot, [{ includeViewportOnly: true, compact: true }]);
+        const somRes = await runInTab(tab.id, injectedSetOfMarkShow, []);
+        annotatedCount = Number(somRes?.count ?? 0);
+        await new Promise((r) => setTimeout(r, 70));
+        dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
+          format,
+          ...(format === "jpeg" ? { quality: Math.min(Math.max(Number(args.quality) || 85, 10), 100) } : {}),
+        });
+      } finally {
+        await runInTab(tab.id, injectedSetOfMarkHide, []).catch(() => {});
+      }
+    } else {
+      dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
+        format,
+        ...(format === "jpeg" ? { quality: Math.min(Math.max(Number(args.quality) || 85, 10), 100) } : {}),
+      });
+    }
     const base64 = dataUrl.replace(/^data:image\/[a-z]+;base64,/, "");
-    await maybeShowHud(tab.id, settings, "已捕获页面截图", "Captured screenshot", "Снят скриншот");
+    await maybeShowHud(tab.id, settings, "已捕获页面截图", "Captured screenshot", "Снят скриншот", hudExtra);
     return {
       ok: true,
       tabId: tab.id,
       title: tab.title || "",
       url: tab.url || "",
       mimeType: format === "jpeg" ? "image/jpeg" : "image/png",
+      ...(annotatedCount != null ? { annotatedCount } : {}),
       dataBase64: base64,
     };
   }
 
   if (tool === "browser_snapshot") {
-    await maybeShowHud(tab.id, settings, "正在分析页面交互元素", "Scanning page structure", "Сканирую страницу");
+    await maybeShowHud(tab.id, settings, "正在分析页面交互元素", "Scanning page structure", "Сканирую страницу", hudExtra);
     const res = await runInTab(tab.id, injectedSnapshot, [args]);
     return { ok: true, tabId: tab.id, ...res };
   }
 
   if (tool === "browser_read_page") {
-    await maybeShowHud(tab.id, settings, "正在读取页面正文", "Reading page text", "Читаю текст страницы");
+    await maybeShowHud(tab.id, settings, "正在读取页面正文", "Reading page text", "Читаю текст страницы", hudExtra);
     const res = await runInTab(tab.id, injectedReadPage, [args]);
     return { ok: true, tabId: tab.id, ...res };
   }
 
   if (tool === "browser_click") {
     const target = args.ref || args.selector;
-    await maybeShowHud(tab.id, settings, `点击元素 ${target}`, `Click ${target}`, `Клик: ${target}`);
+    await maybeShowHud(tab.id, settings, `点击元素 ${target}`, `Click ${target}`, `Клик: ${target}`, hudExtra);
     const res = await runInTab(tab.id, injectedClick, [args]);
     return { ...res, tabId: tab.id };
   }
 
   if (tool === "browser_type") {
     const target = args.ref || args.selector;
-    await maybeShowHud(tab.id, settings, `正在输入内容 → ${target}`, `Type → ${target}`, `Ввод → ${target}`);
+    await maybeShowHud(tab.id, settings, `正在输入内容 → ${target}`, `Type → ${target}`, `Ввод → ${target}`, hudExtra);
     const res = await runInTab(tab.id, injectedType, [args]);
     return { ...res, tabId: tab.id };
   }
 
   if (tool === "browser_fill_form") {
     const count = args.fields?.length || 0;
-    await maybeShowHud(tab.id, settings, `正在填写表单（${count} 项）`, `Fill form (${count} fields)`, `Заполнение формы (${count})`);
+    await maybeShowHud(
+      tab.id,
+      settings,
+      `正在填写表单（${count} 项）`,
+      `Fill form (${count} fields)`,
+      `Заполнение формы (${count})`,
+      hudExtra
+    );
     const res = await runInTab(tab.id, injectedFillForm, [args]);
     return { ...res, tabId: tab.id };
   }
 
   if (tool === "browser_select") {
     const target = args.ref || args.selector;
-    await maybeShowHud(tab.id, settings, `选择下拉项 → ${target}`, `Select → ${target}`, `Выбор → ${target}`);
+    await maybeShowHud(tab.id, settings, `选择下拉项 → ${target}`, `Select → ${target}`, `Выбор → ${target}`, hudExtra);
     const res = await runInTab(tab.id, injectedSelect, [args]);
     return { ...res, tabId: tab.id };
   }
 
   if (tool === "browser_press_key") {
-    await maybeShowHud(tab.id, settings, `模拟按键 ${args.key}`, `Key ${args.key}`, `Клавиша ${args.key}`);
+    await maybeShowHud(tab.id, settings, `模拟按键 ${args.key}`, `Key ${args.key}`, `Клавиша ${args.key}`, hudExtra);
     const res = await runInTab(tab.id, injectedPressKey, [args]);
     return { ...res, tabId: tab.id };
   }
 
   if (tool === "browser_hover") {
     const target = args.ref || args.selector;
-    await maybeShowHud(tab.id, settings, `悬停元素 ${target}`, `Hover ${target}`, `Наведение: ${target}`);
+    await maybeShowHud(tab.id, settings, `悬停元素 ${target}`, `Hover ${target}`, `Наведение: ${target}`, hudExtra);
     const res = await runInTab(tab.id, injectedHover, [args]);
     return { ...res, tabId: tab.id };
   }
 
   if (tool === "browser_scroll") {
-    await maybeShowHud(tab.id, settings, "滚动浏览页面", "Scroll page", "Прокрутка страницы");
+    await maybeShowHud(tab.id, settings, "滚动浏览页面", "Scroll page", "Прокрутка страницы", hudExtra);
     const res = await runInTab(tab.id, injectedScroll, [args]);
     return { ...res, tabId: tab.id };
   }
@@ -1320,6 +1415,7 @@ async function triggerKillSwitch() {
   await updateRuntimeState({
     connected: false,
     connecting: false,
+    paused: false,
     killSwitchActive: true,
     pendingApproval: null,
     lastError: "Kill Switch active: local bridge disconnected and all AI actions blocked.",
@@ -1461,7 +1557,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         if (message.payload) {
           await saveSettings(message.payload);
         }
-        await updateRuntimeState({ killSwitchActive: false, manuallyDisconnected: false });
+        await updateRuntimeState({ killSwitchActive: false, paused: false, manuallyDisconnected: false });
         const res = await connectBridge({ silent: false });
         sendResponse(res);
         return;
@@ -1474,9 +1570,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         await updateRuntimeState({
           connected: false,
           connecting: false,
+          paused: false,
           manuallyDisconnected: true,
           lastError: "",
         });
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (message?.type === "HUD_PAUSE" || message?.type === "PAUSE_AI") {
+        await updateRuntimeState({ paused: true });
+        await syncHudPauseStateOnActiveTabs(true);
+        await appendAuditLog({ tool: "PAUSE_AI", ok: true, args: { source: message.type } });
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (message?.type === "HUD_RESUME" || message?.type === "RESUME_AI") {
+        await updateRuntimeState({ paused: false });
+        await syncHudPauseStateOnActiveTabs(false);
+        await appendAuditLog({ tool: "RESUME_AI", ok: true, args: { source: message.type } });
         sendResponse({ ok: true });
         return;
       }

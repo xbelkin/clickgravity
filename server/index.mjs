@@ -185,6 +185,9 @@ export function createMcpMessageHandler({ bridge, protocolVersion = SUPPORTED_PR
                       title: extResult.title,
                       url: extResult.url,
                       mimeType,
+                      ...(extResult.annotatedCount != null
+                        ? { annotatedCount: extResult.annotatedCount }
+                        : {}),
                     },
                     null,
                     2

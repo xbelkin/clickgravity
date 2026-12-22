@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Antigravity-Chrome · 反重力 Net.Coffee 优化版</title>
+  <title>ClickGravity</title>
   <link rel="stylesheet" href="sidepanel.css">
 </head>
 <body>
@@ -24,22 +24,30 @@
             <span lang="ru">RU</span><span lang="en">EN</span><span lang="zh-CN">中文</span>
           </button>
         </div>
-        <h1>Antigravity-Chrome</h1>
-        <p id="brand-sub">反重力 Net.Coffee 优化版</p>
+        <h1>ClickGravity</h1>
+        <p id="brand-sub">Мост браузера для Antigravity</p>
       </div>
       <div class="session-bar">
         <span id="status-pill" class="status-pill status-offline" role="status" aria-live="polite">
           <span class="dot" aria-hidden="true"></span>
-          <span id="status-text">未连接</span>
+          <span id="status-text">Не подключено</span>
         </span>
-        <button id="btn-kill" type="button" class="kill-btn">
-          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10l3 3v10l-3 3H7l-3-3V7z M9 9h6v6H9z"/></svg>
-          <span id="lbl-kill-text">急停 AI 控制</span>
-        </button>
-        <button id="btn-release-kill" type="button" class="kill-btn release hidden">
-          <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10a8 8 0 1 1 1 7 M4 4v6h6"/></svg>
-          <span id="lbl-release-text">解除急停</span>
-        </button>
+        <div class="session-actions">
+          <button id="btn-pause" type="button" class="pause-btn hidden">
+            <span id="lbl-pause-text">⏸ Пауза</span>
+          </button>
+          <button id="btn-resume" type="button" class="pause-btn resume hidden">
+            <span id="lbl-resume-text">▶ Вернуть AI</span>
+          </button>
+          <button id="btn-kill" type="button" class="kill-btn">
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h10l3 3v10l-3 3H7l-3-3V7z M9 9h6v6H9z"/></svg>
+            <span id="lbl-kill-text">Стоп AI</span>
+          </button>
+          <button id="btn-release-kill" type="button" class="kill-btn release hidden">
+            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10a8 8 0 1 1 1 7 M4 4v6h6"/></svg>
+            <span id="lbl-release-text">Снять стоп</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -176,8 +184,17 @@
       </label>
 
       <label class="toggle-row">
-        <span id="lbl-hud">显示操作边框与停止横幅（Esc 急停）</span>
+        <span id="lbl-hud">Показывать курсор, рамку и панель (Esc)</span>
         <input id="chk-hud" type="checkbox" class="toggle-switch" role="switch" checked>
+      </label>
+
+      <label class="field compact-field">
+        <span id="lbl-hud-style">Стиль HUD-панели</span>
+        <select id="select-hud-style">
+          <option value="notch" selected>A · Островок сверху</option>
+          <option value="instrument">C · Микро-прибор снизу</option>
+          <option value="corner">D · Угловой виджет</option>
+        </select>
       </label>
 
       <label class="toggle-row">

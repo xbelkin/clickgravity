@@ -8,8 +8,8 @@ keepalivePort.onDisconnect.addListener(() => {});
 
 const I18N = {
   zh: {
-    sub: "反重力 Net.Coffee 优化版",
-    langBtn: "Switch to English",
+    sub: "ClickGravity 浏览器桥接",
+    langBtn: "Switch language (RU / EN / 中文)",
     details: "连接设置",
     full: "允许点击、输入、登录与标签管理。",
     confirm: "读取页面免审批，点击、输入与导航需批准。",
@@ -17,9 +17,12 @@ const I18N = {
     auditNote: "密码字段自动脱敏",
     dismiss: "收起提示",
     statusOnline: "已连接",
+    statusPaused: "已暂停",
     statusConnecting: "连接中...",
     statusOffline: "未连接",
     statusStopped: "已急停",
+    pauseBtn: "⏸ 接管",
+    resumeBtn: "▶ 恢复 AI",
     kill: "急停 AI 控制",
     releaseKill: "解除急停",
     qsTitle: "试试你的第一条指令",
@@ -71,7 +74,11 @@ const I18N = {
     closeAiTabs: "关闭 AI 标签",
     closedAiTabs: "✓ 已关闭 AI 标签",
     bgTabs: "后台打开 AI 标签（不抢当前焦点）",
-    hud: "显示操作边框与停止横幅（Esc 急停）",
+    hud: "显示 AI 光标、边框与面板（Esc 急停）",
+    hudStyle: "HUD 面板风格",
+    hudNotch: "A · 顶部灵动岛",
+    hudInstrument: "C · 底部仪表条",
+    hudCorner: "D · 右下角卡片",
     paymentGuard: "拦截网银与收银台操作",
     denylist: "域名访问规则（每行一个）",
     domainModeDeny: "黑名单 · 禁止",
@@ -95,7 +102,7 @@ const I18N = {
     footer: "安全硬边界：零 Shell · 零文件写入 · 零动态求值 · 零公网穿透 · 零自动热更新",
   },
   en: {
-    sub: "Antigravity Browser Bridge",
+    sub: "ClickGravity Browser Bridge",
     langBtn: "Переключить язык (RU / EN / 中文)",
     details: "Connection settings",
     full: "Allow clicks, typing, sign-in and tab management.",
@@ -104,9 +111,12 @@ const I18N = {
     auditNote: "Password fields are redacted.",
     dismiss: "Dismiss prompt",
     statusOnline: "Connected",
+    statusPaused: "Paused",
     statusConnecting: "Connecting...",
     statusOffline: "Disconnected",
     statusStopped: "Kill Switch",
+    pauseBtn: "⏸ Pause",
+    resumeBtn: "▶ Resume AI",
     kill: "Stop AI control",
     releaseKill: "Release stop",
     qsTitle: "Try your first command",
@@ -158,7 +168,11 @@ const I18N = {
     closeAiTabs: "Close AI tabs",
     closedAiTabs: "✓ Closed AI tabs",
     bgTabs: "Open AI tabs in background (no focus steal)",
-    hud: "Show automation HUD with Esc to stop",
+    hud: "Show AI cursor, HUD panel & Esc stop",
+    hudStyle: "HUD panel style",
+    hudNotch: "A · Top dynamic notch",
+    hudInstrument: "C · Bottom instrument strip",
+    hudCorner: "D · Corner widget",
     paymentGuard: "Block banking and checkout actions",
     denylist: "Domain rules (one per line)",
     domainModeDeny: "Denylist · Block",
@@ -182,7 +196,7 @@ const I18N = {
     footer: "Hard boundaries: Zero Shell · Zero File Write · Zero Eval · Zero Tunnels · Zero Auto-Update",
   },
   ru: {
-    sub: "Мост браузера для Antigravity",
+    sub: "ClickGravity · мост браузера",
     langBtn: "Переключить язык (RU / EN / 中文)",
     details: "Параметры подключения",
     full: "Разрешены клики, ввод текста, вход и управление вкладками.",
@@ -191,9 +205,12 @@ const I18N = {
     auditNote: "Поля паролей автоматически скрываются.",
     dismiss: "Свернуть подсказку",
     statusOnline: "Подключено",
+    statusPaused: "На паузе",
     statusConnecting: "Подключение…",
     statusOffline: "Не подключено",
     statusStopped: "Экстренный стоп",
+    pauseBtn: "⏸ Пауза",
+    resumeBtn: "▶ Вернуть AI",
     kill: "Стоп AI",
     releaseKill: "Снять стоп",
     qsTitle: "Попробуй первую команду",
@@ -245,7 +262,11 @@ const I18N = {
     closeAiTabs: "Закрыть AI-вкладки",
     closedAiTabs: "✓ AI-вкладки закрыты",
     bgTabs: "Открывать AI-вкладки в фоне (не перехватывать фокус)",
-    hud: "Показывать рамку и кнопку стоп (Esc)",
+    hud: "Показывать курсор, рамку и панель (Esc)",
+    hudStyle: "Стиль HUD-панели",
+    hudNotch: "A · Островок сверху",
+    hudInstrument: "C · Микро-прибор снизу",
+    hudCorner: "D · Угловой виджет",
     paymentGuard: "Блокировать банки и страницы оплаты",
     denylist: "Правила доменов (по одному на строку)",
     domainModeDeny: "Чёрный список · Блок",
@@ -279,6 +300,10 @@ const els = {
   btnLang: document.getElementById("btn-lang"),
   statusPill: document.getElementById("status-pill"),
   statusText: document.getElementById("status-text"),
+  btnPause: document.getElementById("btn-pause"),
+  lblPauseText: document.getElementById("lbl-pause-text"),
+  btnResume: document.getElementById("btn-resume"),
+  lblResumeText: document.getElementById("lbl-resume-text"),
   btnKill: document.getElementById("btn-kill"),
   lblKillText: document.getElementById("lbl-kill-text"),
   btnReleaseKill: document.getElementById("btn-release-kill"),
@@ -327,6 +352,8 @@ const els = {
   lblBgTabs: document.getElementById("lbl-bg-tabs"),
   chkBgTabs: document.getElementById("chk-bg-tabs"),
   lblHud: document.getElementById("lbl-hud"),
+  lblHudStyle: document.getElementById("lbl-hud-style"),
+  selectHudStyle: document.getElementById("select-hud-style"),
   lblPaymentGuard: document.getElementById("lbl-payment-guard"),
   lblDenylist: document.getElementById("lbl-denylist"),
   selectDomainMode: document.getElementById("select-domain-mode"),
@@ -417,6 +444,8 @@ function applyLanguage() {
   els.brandSub.textContent = t("sub");
   els.btnLang.title = t("langBtn");
   els.btnLang.setAttribute("aria-label", t("langBtn"));
+  els.lblPauseText.textContent = t("pauseBtn");
+  els.lblResumeText.textContent = t("resumeBtn");
   els.lblKillText.textContent = t("kill");
   els.lblReleaseText.textContent = t("releaseKill");
   els.lblQsTitle.textContent = t("qsTitle");
@@ -461,6 +490,10 @@ function applyLanguage() {
   updateCloseAiTabsButton(lastAiTabCount);
   els.lblBgTabs.textContent = t("bgTabs");
   els.lblHud.textContent = t("hud");
+  els.lblHudStyle.textContent = t("hudStyle");
+  els.selectHudStyle.options[0].textContent = t("hudNotch");
+  els.selectHudStyle.options[1].textContent = t("hudInstrument");
+  els.selectHudStyle.options[2].textContent = t("hudCorner");
   els.lblPaymentGuard.textContent = t("paymentGuard");
   els.lblDenylist.textContent = t("denylist");
   els.selectDomainMode.options[0].textContent = t("domainModeDeny");
@@ -587,6 +620,10 @@ function renderState(payload) {
     updateTabCapHint();
     els.chkBgTabs.checked = Boolean(settings.backgroundTabs);
     els.chkHud.checked = settings.showHud !== false;
+    els.selectHudStyle.value =
+      settings.hudStyle === "instrument" || settings.hudStyle === "corner"
+        ? settings.hudStyle
+        : "notch";
     els.chkPaymentGuard.checked = settings.protectPaymentPages !== false;
     els.selectDomainMode.value = settings.domainPolicyMode === "allowlist" ? "allowlist" : "denylist";
     updateDomainPlaceholder();
@@ -598,7 +635,7 @@ function renderState(payload) {
   updateCloseAiTabsButton(rs.aiTabCount ?? 0);
   const isNowConnected = Boolean(rs.connected && !rs.killSwitchActive);
 
-  els.statusPill.classList.remove("status-online", "status-connecting", "status-offline", "status-stopped");
+  els.statusPill.classList.remove("status-online", "status-paused", "status-connecting", "status-offline", "status-stopped");
   els.header.classList.toggle("is-connected", isNowConnected);
 
   if (isNowConnected && !wasConnected) {
@@ -611,21 +648,36 @@ function renderState(payload) {
   if (rs.killSwitchActive) {
     els.statusPill.classList.add("status-stopped");
     els.statusText.textContent = t("statusStopped");
+    els.btnPause.classList.add("hidden");
+    els.btnResume.classList.add("hidden");
     els.btnKill.classList.add("hidden");
     els.btnReleaseKill.classList.remove("hidden");
+  } else if (rs.connected && rs.paused) {
+    els.statusPill.classList.add("status-paused");
+    els.statusText.textContent = t("statusPaused");
+    els.btnPause.classList.add("hidden");
+    els.btnResume.classList.remove("hidden");
+    els.btnKill.classList.remove("hidden");
+    els.btnReleaseKill.classList.add("hidden");
   } else if (rs.connected) {
     els.statusPill.classList.add("status-online");
     els.statusText.textContent = t("statusOnline");
+    els.btnPause.classList.remove("hidden");
+    els.btnResume.classList.add("hidden");
     els.btnKill.classList.remove("hidden");
     els.btnReleaseKill.classList.add("hidden");
   } else if (rs.connecting) {
     els.statusPill.classList.add("status-connecting");
     els.statusText.textContent = t("statusConnecting");
+    els.btnPause.classList.add("hidden");
+    els.btnResume.classList.add("hidden");
     els.btnKill.classList.remove("hidden");
     els.btnReleaseKill.classList.add("hidden");
   } else {
     els.statusPill.classList.add("status-offline");
     els.statusText.textContent = t("statusOffline");
+    els.btnPause.classList.add("hidden");
+    els.btnResume.classList.add("hidden");
     els.btnKill.classList.remove("hidden");
     els.btnReleaseKill.classList.add("hidden");
   }
@@ -682,6 +734,14 @@ els.chkBgTabs.addEventListener("change", async () => {
   const res = await sendBg({
     type: "SAVE_SETTINGS",
     payload: { backgroundTabs: els.chkBgTabs.checked },
+  });
+  if (res?.ok) flashPolicySaved();
+});
+
+els.selectHudStyle.addEventListener("change", async () => {
+  const res = await sendBg({
+    type: "SAVE_SETTINGS",
+    payload: { hudStyle: els.selectHudStyle.value },
   });
   if (res?.ok) flashPolicySaved();
 });
@@ -787,6 +847,14 @@ els.chkAutoconnect.addEventListener("change", async () => {
   });
 });
 
+els.btnPause.addEventListener("click", async () => {
+  await sendBg({ type: "PAUSE_AI" });
+});
+
+els.btnResume.addEventListener("click", async () => {
+  await sendBg({ type: "RESUME_AI" });
+});
+
 els.btnKill.addEventListener("click", async () => {
   await sendBg({ type: "KILL_SWITCH" });
 });
@@ -819,6 +887,7 @@ els.btnSavePolicy.addEventListener("click", async () => {
       idleCloseMinutes: Number(els.selectIdleClose.value),
       backgroundTabs: els.chkBgTabs.checked,
       showHud: els.chkHud.checked,
+      hudStyle: els.selectHudStyle.value,
       protectPaymentPages: els.chkPaymentGuard.checked,
       domainPolicyMode: els.selectDomainMode.value,
       denylist,

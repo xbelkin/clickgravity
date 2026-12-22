@@ -134,7 +134,27 @@ html:lang(zh) .lang-btn [lang="zh-CN"] {
 }
 .kill-btn { background: #31212b; color: #ffc1c9; border-color: #65404e; }
 .kill-btn.release { background: #20312b; color: #a6edcb; border-color: #36554c; }
-.kill-btn:hover, .lang-btn:hover { filter: brightness(1.18); }
+.session-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pause-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 3px 10px;
+  border: 1px solid #6b5324;
+  border-radius: 7px;
+  background: #2f2616;
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pause-btn.resume {
+  background: #1b312a;
+  color: #a7f3d0;
+  border-color: #2f6b58;
+}
+.pause-btn:hover, .kill-btn:hover, .lang-btn:hover { filter: brightness(1.18); }
 .line-icon {
   flex: none;
   width: 15px;
@@ -149,6 +169,8 @@ html:lang(zh) .lang-btn [lang="zh-CN"] {
 .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .status-online { color: #89e2bf; }
 .status-online .dot { background: #48dca1; animation: breathe 2.5s ease-out infinite; }
+.status-paused { color: #fbbf24; }
+.status-paused .dot { background: #f59e0b; }
 .status-connecting { color: #e9cb89; }
 .status-stopped { color: #ffa5b1; }
 .just-connected .session-bar { animation: connected 850ms ease-out; }

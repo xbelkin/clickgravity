@@ -1,6 +1,17 @@
 /**
  * Structured, self-contained DOM action functions injected via chrome.scripting.executeScript.
  *
+ * ClickGravity v2.0 enhancements:
+ * - Theme 1 ("Neon Violet") visual AI cursor, target highlight ring, and click ripple.
+ * - 3 selectable HUD panel styles: "notch" (A), "instrument" (C), "corner" (D).
+ * - Soft Pause / Resume ("Take over") directly from the HUD banner without breaking MCP.
+ * - Live workflow step progress bar / LED meter / circular ring.
+ * - Set-of-Mark (SoM) temporary badge overlays for annotated screenshots.
+ * - Same-origin iframe & open Shadow DOM traversal across snapshot + all actions.
+ * - Hidden custom radio/checkbox label proxy detection + non-spam clickable card detection.
+ * - elementFromPoint occlusion detection ([occluded] flag in snapshot).
+ * - ARIA custom dropdown support (combobox / listbox) in injectedSelect.
+ *
  * Security invariants:
  * - ZERO dynamic code evaluation, ZERO arbitrary user script execution.
  * - Each function is strictly parameterized and operates only on structured DOM primitives.
@@ -8,32 +19,75 @@
  */
 
 /**
- * Show a sleek Antigravity automation viewport glow border + top-center banner
- * inside an isolated closed Shadow DOM with an instant Stop (Esc) abort control.
+ * Show the ClickGravity HUD overlay, progress indicator, Pause/Resume/Stop controls,
+ * and Theme 1 ("Neon Violet") AI cursor layer inside an isolated closed Shadow DOM.
  */
 export function injectedShowHud(payload) {
   const HOST_ID = "__chrome_mcp_pilot_hud__";
-  const opts = typeof payload === "string" ? { action: payload, lang: "zh" } : payload || {};
+  const opts = typeof payload === "string" ? { action: payload, lang: "ru" } : payload || {};
   const lang = opts.lang === "ru" ? "ru" : opts.lang === "en" ? "en" : "zh";
-  const action = String(
-    opts.action || (lang === "ru" ? "Активно" : lang === "en" ? "Active" : "自动化执行中")
-  );
-  const bannerTitle =
+  const hudStyle =
+    opts.hudStyle === "instrument" || opts.hudStyle === "corner" ? opts.hudStyle : "notch";
+  const paused = Boolean(opts.paused);
+  const progress =
+    opts.progress && Number(opts.progress.total) > 0
+      ? {
+          current: Math.max(1, Math.min(Number(opts.progress.current) || 1, Number(opts.progress.total))),
+          total: Number(opts.progress.total),
+        }
+      : null;
+
+  const L =
     lang === "ru"
-      ? "Браузером управляет Antigravity"
+      ? {
+          active: "Активно",
+          paused: "Пауза · управление у тебя",
+          pauseBtn: "⏸ Перехватить",
+          resumeBtn: "▶ Вернуть AI",
+          stopNotch: "■ Esc",
+          stopKey: "СТОП",
+          pauseKey: "ПАУЗА",
+          resumeKey: "СТАРТ",
+          stopFull: "■ Стоп (Esc)",
+        }
       : lang === "en"
-        ? "Automated by Antigravity"
-        : "当前窗口正在由 Antigravity 自动化操作";
-  const stopLabel =
-    lang === "ru" ? "■ Стоп (Esc)" : lang === "en" ? "■ Stop (Esc)" : "■ 停止 (Esc)";
+        ? {
+            active: "Active",
+            paused: "Paused · manual control",
+            pauseBtn: "⏸ Pause",
+            resumeBtn: "▶ Resume AI",
+            stopNotch: "■ Esc",
+            stopKey: "STOP",
+            pauseKey: "PAUSE",
+            resumeKey: "GO",
+            stopFull: "■ Stop (Esc)",
+          }
+        : {
+            active: "执行中",
+            paused: "已暂停 · 人工接管",
+            pauseBtn: "⏸ 接管",
+            resumeBtn: "▶ 恢复 AI",
+            stopNotch: "■ Esc",
+            stopKey: "停止",
+            pauseKey: "暂停",
+            resumeKey: "继续",
+            stopFull: "■ 停止 (Esc)",
+          };
+
+  const actionText = paused ? L.paused : String(opts.action || L.active);
+
+  const sendMsg = (type) => {
+    try {
+      chrome.runtime.sendMessage({ type }).catch(() => {});
+    } catch {}
+  };
 
   const triggerAbort = () => {
-    try {
-      chrome.runtime.sendMessage({ type: "HUD_ABORT" }).catch(() => {});
-    } catch {}
+    sendMsg("HUD_ABORT");
     const currentHost = document.getElementById(HOST_ID);
     if (currentHost) {
       clearTimeout(currentHost.__mcpTimer);
+      clearTimeout(currentHost.__mcpRingTimer);
       if (currentHost.__mcpEscHandler) {
         window.removeEventListener("keydown", currentHost.__mcpEscHandler, true);
       }
@@ -41,79 +95,375 @@ export function injectedShowHud(payload) {
     }
   };
 
+  const applyPausedVisual = (host, isPaused) => {
+    host.__mcpPaused = isPaused;
+    host.__mcpRoot?.classList.toggle("is-paused", isPaused);
+    if (isPaused) {
+      clearTimeout(host.__mcpTimer);
+      host.__mcpActive = true;
+      host.style.opacity = "1";
+    }
+  };
+
+  const updateProgressVisual = (host, prog) => {
+    const cur = prog ? prog.current : 0;
+    const tot = prog ? prog.total : 0;
+    const ratio = tot > 0 ? Math.max(0.08, Math.min(1, cur / tot)) : 1;
+
+    if (host.__mcpStepText) {
+      if (tot > 0) {
+        const pad = (n) => (n < 10 ? `0${n}` : `${n}`);
+        host.__mcpStepText.textContent =
+          host.__mcpStyle === "instrument" ? `${pad(cur)}/${pad(tot)}` : `${cur}/${tot}`;
+        host.__mcpStepText.style.display = "";
+      } else {
+        host.__mcpStepText.textContent = "";
+        host.__mcpStepText.style.display = "none";
+      }
+    }
+
+    if (host.__mcpNotchDots) {
+      host.__mcpNotchDots.textContent = "";
+      if (tot > 0) {
+        const dotCount = Math.min(tot, 8);
+        const activeIdx = Math.min(dotCount - 1, Math.floor(((cur - 1) / tot) * dotCount));
+        for (let i = 0; i < dotCount; i += 1) {
+          const d = document.createElement("i");
+          if (i < activeIdx) d.className = "done";
+          else if (i === activeIdx) d.className = "now";
+          host.__mcpNotchDots.appendChild(d);
+        }
+        host.__mcpNotchDots.style.display = "inline-flex";
+      } else {
+        host.__mcpNotchDots.style.display = "none";
+      }
+    }
+
+    if (host.__mcpLeds) {
+      const leds = Array.from(host.__mcpLeds.children);
+      const lit = tot > 0 ? Math.max(1, Math.round(ratio * leds.length)) : leds.length;
+      leds.forEach((led, i) => {
+        led.className = i < lit - 1 ? "on" : i === lit - 1 ? "hot" : "";
+      });
+    }
+
+    if (host.__mcpRingCircle) {
+      const circ = 50.26;
+      host.__mcpRingCircle.setAttribute("stroke-dashoffset", String((circ * (1 - ratio)).toFixed(2)));
+    }
+  };
+
   let host = document.getElementById(HOST_ID);
+  if (host && host.__mcpStyle !== hudStyle) {
+    clearTimeout(host.__mcpTimer);
+    clearTimeout(host.__mcpRingTimer);
+    if (host.__mcpEscHandler) {
+      window.removeEventListener("keydown", host.__mcpEscHandler, true);
+    }
+    host.remove();
+    host = null;
+  }
+
   if (!host) {
     host = document.createElement("div");
     host.id = HOST_ID;
+    host.__mcpStyle = hudStyle;
+    host.__mcpCursorPos = { x: Math.round(window.innerWidth * 0.5), y: Math.round(window.innerHeight * 0.35) };
     host.style.cssText =
-      "position:fixed;inset:0;z-index:2147483647;pointer-events:none;transition:opacity 260ms ease;opacity:0;";
+      "position:fixed;inset:0;z-index:2147483647;pointer-events:none;transition:opacity 240ms ease;opacity:0;";
     const shadow = host.attachShadow({ mode: "closed" });
 
     const style = document.createElement("style");
     style.textContent = [
-      "@keyframes agyHudPulse{0%,100%{box-shadow:inset 0 0 0 2px #9588dc,inset 0 0 12px 2px #8772d644;}50%{box-shadow:inset 0 0 0 2px #9c9be9,inset 0 0 18px 3px #8080dd55;}}",
-      "@keyframes agyDotBreathe{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(52,211,153,0.75);}50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(52,211,153,0);}}",
-      ".frame{position:fixed;inset:0;pointer-events:none;border-radius:4px;animation:agyHudPulse 2.4s ease-in-out infinite;}",
-      ".pill-wrap{position:fixed;top:10px;inset-inline:8px;display:flex;justify-content:center;pointer-events:none;}",
-      ".pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px 6px 14px;border-radius:999px;" +
-        "max-width:100%;box-sizing:border-box;background:rgba(28,29,44,0.95);" +
-        "backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);" +
-        "border:1px solid rgba(171,165,201,0.66);" +
-        "box-shadow:0 3px 12px rgba(20,18,34,0.22),inset 0 1px 0 rgba(255,255,255,0.07);" +
-        "color:#f8fafc;font:600 12px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;white-space:nowrap;}",
-      ".orb{width:8px;height:8px;border-radius:50%;background:#34d399;flex-shrink:0;animation:agyDotBreathe 1.8s ease-in-out infinite;}",
-      ".spark{color:#a78bfa;font-size:13px;line-height:1;}",
-      ".title{letter-spacing:0.01em;white-space:normal;}",
-      ".sep{color:#aaa6bd;}",
-      ".act{color:#c6c6e0;font-weight:500;max-width:190px;overflow:hidden;text-overflow:ellipsis;}",
-      ".stop-btn{flex:none;pointer-events:auto;cursor:pointer;border:1px solid #805466;background:#51323e;" +
-        "color:#ffd2da;font:650 11px/1.2 system-ui,sans-serif;padding:4px 9px;border-radius:999px;margin-left:2px;" +
-        "transition:background 140ms ease,transform 100ms ease;}",
-      ".stop-btn:hover{background:#693d4d;}",
-      ".stop-btn:focus-visible{outline:2px solid white;outline-offset:2px;}",
-      "@media(max-width:850px){.orb{display:none;}.act{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);max-width:90vw;padding:2px 8px;border-radius:6px;background:#191b2aeb;color:#deddeb;font-size:10px;}}",
-      "@media(prefers-reduced-motion:reduce){.orb,.frame{animation:none;}.frame{box-shadow:inset 0 0 0 2px #9689e5,inset 0 0 14px #8477da55;}}",
-      ".stop-btn:active{transform:scale(0.95);}",
+      "*{box-sizing:border-box;}",
+      "@keyframes cgDotPulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.22);opacity:0.72;}}",
+      "@keyframes cgRipple{0%{transform:scale(0.3);opacity:0.95;}100%{transform:scale(2.4);opacity:0;}}",
+      ".root{position:fixed;inset:0;pointer-events:none;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,sans-serif;}",
+      ".frame{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(139,92,246,0.72),inset 0 0 18px rgba(139,92,246,0.18);transition:box-shadow 220ms ease;}",
+      ".root.is-paused .frame{box-shadow:inset 0 0 0 2px rgba(245,158,11,0.82),inset 0 0 18px rgba(245,158,11,0.2);}",
+      ".dot-live{width:7px;height:7px;border-radius:50%;background:#a78bfa;box-shadow:0 0 10px #8b5cf6;flex:none;animation:cgDotPulse 1.8s ease-in-out infinite;}",
+      ".root.is-paused .dot-live{background:#f59e0b;box-shadow:0 0 10px #f59e0b;animation:none;}",
+
+      /* Style A: Dynamic Notch */
+      ".notch-wrap{position:fixed;top:0;left:0;right:0;display:flex;justify-content:center;pointer-events:none;padding:0 12px;}",
+      ".notch{pointer-events:auto;position:relative;display:inline-flex;align-items:center;gap:11px;padding:7px 12px 9px 15px;max-width:100%;" +
+        "background:#0d0f16;color:#f3f5fc;border-radius:0 0 16px 16px;border:1px solid rgba(167,139,250,0.34);border-top:none;" +
+        "box-shadow:0 10px 30px rgba(8,10,20,0.38);font-size:12px;white-space:nowrap;}",
+      ".notch::before,.notch::after{content:'';position:absolute;top:0;width:12px;height:12px;pointer-events:none;}",
+      ".notch::before{left:-12px;background:radial-gradient(circle at 0 100%,transparent 11.5px,#0d0f16 12px);}",
+      ".notch::after{right:-12px;background:radial-gradient(circle at 100% 100%,transparent 11.5px,#0d0f16 12px);}",
+      ".notch-brand{display:inline-flex;align-items:center;gap:7px;font-weight:650;letter-spacing:-0.01em;}",
+      ".notch-dots{display:inline-flex;gap:4px;align-items:center;}",
+      ".notch-dots i{width:13px;height:3px;border-radius:99px;background:rgba(255,255,255,0.16);display:block;transition:background 200ms ease;}",
+      ".notch-dots i.done{background:#a78bfa;}",
+      ".notch-dots i.now{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,0.7);}",
+      ".root.is-paused .notch-dots i.done,.root.is-paused .notch-dots i.now{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,0.6);}",
+      ".notch-act{color:#a7b0c8;font-weight:500;max-width:210px;overflow:hidden;text-overflow:ellipsis;}",
+      ".notch-actions{display:inline-flex;align-items:center;gap:4px;margin-left:2px;}",
+      ".ic-btn{border:none;background:rgba(255,255,255,0.08);color:#e4e8f5;height:24px;padding:0 9px;border-radius:7px;" +
+        "font:600 11.5px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:background 140ms ease,color 140ms ease;}",
+      ".ic-btn:hover{background:rgba(255,255,255,0.16);}",
+      ".ic-btn.danger:hover{background:rgba(244,63,94,0.3);color:#fecdd3;}",
+      ".ic-btn.resume{display:none;background:rgba(52,211,153,0.2);color:#a7f3d0;}",
+      ".root.is-paused .ic-btn.pause{display:none;}",
+      ".root.is-paused .ic-btn.resume{display:inline-flex;}",
+
+      /* Style C: Instrument Strip */
+      ".inst-wrap{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:center;pointer-events:none;padding:0 12px;}",
+      ".inst{pointer-events:auto;display:inline-flex;align-items:center;gap:12px;padding:6px 8px 6px 12px;max-width:100%;" +
+        "background:#17181d;color:#f2f3f7;border:1px solid #303342;border-radius:10px;" +
+        "box-shadow:0 12px 28px rgba(0,0,0,0.38),inset 0 1px 0 rgba(255,255,255,0.06);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;}",
+      ".led-meter{display:inline-flex;gap:3px;align-items:center;}",
+      ".led-meter span{width:5px;height:14px;border-radius:2px;background:#2b2e3d;transition:background 180ms ease,box-shadow 180ms ease;}",
+      ".led-meter span.on{background:#8b5cf6;box-shadow:0 0 8px rgba(139,92,246,0.65);}",
+      ".led-meter span.hot{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,0.7);}",
+      ".root.is-paused .led-meter span.on,.root.is-paused .led-meter span.hot{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,0.6);}",
+      ".inst-readout{display:flex;flex-direction:column;gap:1px;line-height:1.2;min-width:140px;max-width:240px;}",
+      ".inst-top{font-size:10px;color:#8c93aa;letter-spacing:0.06em;text-transform:uppercase;display:flex;gap:5px;}",
+      ".inst-val{font-size:12px;color:#f6f7fb;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".inst-keys{display:inline-flex;gap:5px;}",
+      ".key-btn{border:1px solid #383c4e;border-bottom-width:2.5px;background:#222530;color:#eef1fa;padding:6px 10px;border-radius:7px;" +
+        "font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;letter-spacing:0.02em;transition:transform 80ms ease;}",
+      ".key-btn:active{transform:translateY(1px);border-bottom-width:1.5px;}",
+      ".key-btn.red{background:#361d26;border-color:#692c3e;color:#ffc2cc;}",
+      ".key-btn.green{display:none;background:#19362d;border-color:#2b6b57;color:#a7f3d0;}",
+      ".root.is-paused .key-btn.pause{display:none;}",
+      ".root.is-paused .key-btn.green{display:inline-block;}",
+
+      /* Style D: Corner Telemetry Card */
+      ".corner{pointer-events:auto;position:fixed;right:16px;bottom:16px;width:258px;" +
+        "background:rgba(18,20,30,0.93);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);" +
+        "color:#f1f4fc;border:1px solid rgba(167,139,250,0.3);border-radius:14px;padding:12px 13px;" +
+        "box-shadow:0 14px 34px rgba(0,0,0,0.36);font-size:12px;}",
+      ".corner-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}",
+      ".corner-brand{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:12.5px;}",
+      ".corner-right{display:inline-flex;align-items:center;gap:6px;}",
+      ".corner-step{font-size:11px;color:#a78bfa;font-weight:700;font-variant-numeric:tabular-nums;}",
+      ".root.is-paused .corner-step{color:#fbbf24;}",
+      ".ring-wrap{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;}",
+      ".ring-wrap svg{transform:rotate(-90deg);}",
+      ".root.is-paused .ring-fg{stroke:#f59e0b;}",
+      ".corner-act{color:#b7c0d8;font-size:12px;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".corner-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;}",
+      ".cbtn{border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:#eef1fa;padding:6px 8px;border-radius:8px;font-size:11.5px;font-weight:600;cursor:pointer;}",
+      ".cbtn:hover{background:rgba(255,255,255,0.13);}",
+      ".cbtn.stop{color:#fda4af;}",
+      ".cbtn.stop:hover{background:rgba(244,63,94,0.22);border-color:rgba(244,63,94,0.4);}",
+      ".cbtn.resume{display:none;background:rgba(52,211,153,0.18);border-color:rgba(52,211,153,0.45);color:#a7f3d0;}",
+      ".root.is-paused .cbtn.pause{display:none;}",
+      ".root.is-paused .cbtn.resume{display:inline-block;}",
+
+      /* Theme 1 ("Neon Violet") AI Cursor + Target Ring + Click Ripple */
+      ".target-ring{position:fixed;border-radius:10px;border:2px solid #8b5cf6;box-shadow:0 0 0 4px rgba(139,92,246,0.22);pointer-events:none;opacity:0;" +
+        "transition:left 220ms cubic-bezier(0.22,1,0.36,1),top 220ms cubic-bezier(0.22,1,0.36,1),width 220ms cubic-bezier(0.22,1,0.36,1),height 220ms cubic-bezier(0.22,1,0.36,1),opacity 200ms ease,border-color 180ms ease,box-shadow 180ms ease;}",
+      ".target-ring.is-type{border-color:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,0.2);}",
+      ".target-ring.show{opacity:1;}",
+      ".ai-cursor{position:fixed;left:0;top:0;display:flex;align-items:flex-start;pointer-events:none;opacity:0;will-change:transform;" +
+        "transition:transform 260ms cubic-bezier(0.22,1,0.36,1),opacity 200ms ease;}",
+      ".ai-cursor.show{opacity:1;}",
+      ".root.is-paused .ai-cursor{opacity:0.28;}",
+      ".cursor-gfx{transform-origin:top left;transition:transform 110ms ease;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.34));}",
+      ".ai-cursor.clicking .cursor-gfx{transform:scale(0.84);}",
+      ".cursor-tag{margin-left:-4px;margin-top:16px;padding:2px 6px;border-radius:6px;background:#7c3aed;color:#fff;font:700 10px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:0.03em;box-shadow:0 3px 10px rgba(0,0,0,0.25);}",
+      ".ripple{position:fixed;width:32px;height:32px;margin-left:-16px;margin-top:-16px;border-radius:50%;border:2.5px solid #8b5cf6;background:rgba(139,92,246,0.22);pointer-events:none;animation:cgRipple 520ms cubic-bezier(0.16,1,0.3,1) forwards;}",
+      "@media(prefers-reduced-motion:reduce){.dot-live,.ripple{animation:none;}.ai-cursor,.target-ring{transition:none;}}",
     ].join("");
+
+    const root = document.createElement("div");
+    root.className = "root";
 
     const frame = document.createElement("div");
     frame.className = "frame";
 
-    const pillWrap = document.createElement("div");
-    pillWrap.className = "pill-wrap";
+    const targetRing = document.createElement("div");
+    targetRing.className = "target-ring";
 
-    const pill = document.createElement("div");
-    pill.className = "pill";
+    const aiCursor = document.createElement("div");
+    aiCursor.className = "ai-cursor";
+    const cursorGfx = document.createElement("div");
+    cursorGfx.className = "cursor-gfx";
+    const svgNS = "http://www.w3.org/2000/svg";
+    const arrowSvg = document.createElementNS(svgNS, "svg");
+    arrowSvg.setAttribute("width", "24");
+    arrowSvg.setAttribute("height", "24");
+    arrowSvg.setAttribute("viewBox", "0 0 24 24");
+    arrowSvg.setAttribute("fill", "none");
+    const arrowPath = document.createElementNS(svgNS, "path");
+    arrowPath.setAttribute("d", "M4.2 3.2L19.6 10.7L12.7 12.9L9.8 19.8L4.2 3.2Z");
+    arrowPath.setAttribute("fill", "#8b5cf6");
+    arrowPath.setAttribute("stroke", "#ffffff");
+    arrowPath.setAttribute("stroke-width", "1.8");
+    arrowPath.setAttribute("stroke-linejoin", "round");
+    arrowSvg.appendChild(arrowPath);
+    cursorGfx.appendChild(arrowSvg);
+    const cursorTag = document.createElement("span");
+    cursorTag.className = "cursor-tag";
+    cursorTag.textContent = "AI";
+    aiCursor.append(cursorGfx, cursorTag);
 
-    const orb = document.createElement("span");
-    orb.className = "orb";
+    const makeBtn = (cls, handler) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = cls;
+      b.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        handler();
+      });
+      return b;
+    };
 
-    const spark = document.createElement("span");
-    spark.className = "spark";
-    spark.textContent = "✦";
+    const onPause = () => {
+      applyPausedVisual(host, true);
+      if (host.__mcpAction) host.__mcpAction.textContent = host.__mcpLabels?.paused || "Paused";
+      sendMsg("HUD_PAUSE");
+    };
+    const onResume = () => {
+      applyPausedVisual(host, false);
+      if (host.__mcpAction) host.__mcpAction.textContent = host.__mcpLastAction || host.__mcpLabels?.active || "Active";
+      clearTimeout(host.__mcpTimer);
+      host.__mcpTimer = setTimeout(() => {
+        host.__mcpActive = false;
+        host.style.opacity = "0";
+      }, 4500);
+      sendMsg("HUD_RESUME");
+    };
 
-    const titleEl = document.createElement("span");
-    titleEl.className = "title";
+    let pauseBtn;
+    let resumeBtn;
+    let stopBtn;
+    let actEl;
+    let stepTextEl = null;
+    let notchDotsEl = null;
+    let ledsEl = null;
+    let ringCircleEl = null;
+    let panelWrap;
 
-    const sep = document.createElement("span");
-    sep.className = "sep";
-    sep.textContent = "·";
+    if (hudStyle === "instrument") {
+      panelWrap = document.createElement("div");
+      panelWrap.className = "inst-wrap";
+      const inst = document.createElement("div");
+      inst.className = "inst";
 
-    const actEl = document.createElement("span");
-    actEl.className = "act";
+      ledsEl = document.createElement("div");
+      ledsEl.className = "led-meter";
+      for (let i = 0; i < 6; i += 1) {
+        ledsEl.appendChild(document.createElement("span"));
+      }
 
-    const stopBtn = document.createElement("button");
-    stopBtn.type = "button";
-    stopBtn.className = "stop-btn";
-    stopBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      triggerAbort();
-    });
+      const readout = document.createElement("div");
+      readout.className = "inst-readout";
+      const top = document.createElement("span");
+      top.className = "inst-top";
+      const brandTxt = document.createElement("span");
+      brandTxt.textContent = "CLICKGRAVITY";
+      stepTextEl = document.createElement("span");
+      top.append(brandTxt, stepTextEl);
+      actEl = document.createElement("span");
+      actEl.className = "inst-val";
+      readout.append(top, actEl);
 
-    pill.append(orb, spark, titleEl, sep, actEl, stopBtn);
-    pillWrap.appendChild(pill);
-    shadow.append(style, frame, pillWrap);
+      const keys = document.createElement("div");
+      keys.className = "inst-keys";
+      pauseBtn = makeBtn("key-btn pause", onPause);
+      resumeBtn = makeBtn("key-btn green", onResume);
+      stopBtn = makeBtn("key-btn red", triggerAbort);
+      keys.append(pauseBtn, resumeBtn, stopBtn);
+
+      inst.append(ledsEl, readout, keys);
+      panelWrap.appendChild(inst);
+    } else if (hudStyle === "corner") {
+      panelWrap = document.createElement("div");
+      panelWrap.className = "corner";
+
+      const top = document.createElement("div");
+      top.className = "corner-top";
+      const brand = document.createElement("span");
+      brand.className = "corner-brand";
+      const dot = document.createElement("span");
+      dot.className = "dot-live";
+      const brandName = document.createElement("span");
+      brandName.textContent = "ClickGravity";
+      brand.append(dot, brandName);
+
+      const right = document.createElement("span");
+      right.className = "corner-right";
+      stepTextEl = document.createElement("span");
+      stepTextEl.className = "corner-step";
+      const ringWrap = document.createElement("span");
+      ringWrap.className = "ring-wrap";
+      const ringSvg = document.createElementNS(svgNS, "svg");
+      ringSvg.setAttribute("width", "20");
+      ringSvg.setAttribute("height", "20");
+      ringSvg.setAttribute("viewBox", "0 0 20 20");
+      const bgCircle = document.createElementNS(svgNS, "circle");
+      bgCircle.setAttribute("cx", "10");
+      bgCircle.setAttribute("cy", "10");
+      bgCircle.setAttribute("r", "8");
+      bgCircle.setAttribute("fill", "none");
+      bgCircle.setAttribute("stroke", "rgba(255,255,255,0.14)");
+      bgCircle.setAttribute("stroke-width", "2.4");
+      ringCircleEl = document.createElementNS(svgNS, "circle");
+      ringCircleEl.setAttribute("class", "ring-fg");
+      ringCircleEl.setAttribute("cx", "10");
+      ringCircleEl.setAttribute("cy", "10");
+      ringCircleEl.setAttribute("r", "8");
+      ringCircleEl.setAttribute("fill", "none");
+      ringCircleEl.setAttribute("stroke", "#a78bfa");
+      ringCircleEl.setAttribute("stroke-width", "2.4");
+      ringCircleEl.setAttribute("stroke-linecap", "round");
+      ringCircleEl.setAttribute("stroke-dasharray", "50.26");
+      ringCircleEl.setAttribute("stroke-dashoffset", "0");
+      ringSvg.append(bgCircle, ringCircleEl);
+      ringWrap.appendChild(ringSvg);
+      right.append(stepTextEl, ringWrap);
+      top.append(brand, right);
+
+      actEl = document.createElement("div");
+      actEl.className = "corner-act";
+
+      const btns = document.createElement("div");
+      btns.className = "corner-btns";
+      pauseBtn = makeBtn("cbtn pause", onPause);
+      resumeBtn = makeBtn("cbtn resume", onResume);
+      stopBtn = makeBtn("cbtn stop", triggerAbort);
+      btns.append(pauseBtn, resumeBtn, stopBtn);
+
+      panelWrap.append(top, actEl, btns);
+    } else {
+      // Style A: Dynamic Notch
+      panelWrap = document.createElement("div");
+      panelWrap.className = "notch-wrap";
+      const notch = document.createElement("div");
+      notch.className = "notch";
+
+      const brand = document.createElement("span");
+      brand.className = "notch-brand";
+      const dot = document.createElement("span");
+      dot.className = "dot-live";
+      const brandName = document.createElement("span");
+      brandName.textContent = "ClickGravity";
+      brand.append(dot, brandName);
+
+      notchDotsEl = document.createElement("span");
+      notchDotsEl.className = "notch-dots";
+
+      actEl = document.createElement("span");
+      actEl.className = "notch-act";
+
+      const actions = document.createElement("span");
+      actions.className = "notch-actions";
+      pauseBtn = makeBtn("ic-btn pause", onPause);
+      resumeBtn = makeBtn("ic-btn resume", onResume);
+      stopBtn = makeBtn("ic-btn danger", triggerAbort);
+      actions.append(pauseBtn, resumeBtn, stopBtn);
+
+      notch.append(brand, notchDotsEl, actEl, actions);
+      panelWrap.appendChild(notch);
+    }
+
+    root.append(frame, targetRing, aiCursor, panelWrap);
+    shadow.append(style, root);
 
     const escHandler = (ev) => {
       if (ev.key === "Escape" && host.__mcpActive) {
@@ -122,44 +472,254 @@ export function injectedShowHud(payload) {
     };
     window.addEventListener("keydown", escHandler, true);
 
-    host.__mcpTitle = titleEl;
+    host.__mcpRoot = root;
     host.__mcpAction = actEl;
+    host.__mcpPauseBtn = pauseBtn;
+    host.__mcpResumeBtn = resumeBtn;
     host.__mcpStopBtn = stopBtn;
+    host.__mcpStepText = stepTextEl;
+    host.__mcpNotchDots = notchDotsEl;
+    host.__mcpLeds = ledsEl;
+    host.__mcpRingCircle = ringCircleEl;
+    host.__mcpCursor = aiCursor;
+    host.__mcpTargetRing = targetRing;
     host.__mcpEscHandler = escHandler;
+
+    host.__mcpSetPaused = (isPaused) => {
+      applyPausedVisual(host, Boolean(isPaused));
+      if (host.__mcpAction) {
+        host.__mcpAction.textContent = isPaused
+          ? host.__mcpLabels?.paused || "Paused"
+          : host.__mcpLastAction || host.__mcpLabels?.active || "Active";
+      }
+      if (!isPaused) {
+        clearTimeout(host.__mcpTimer);
+        host.__mcpTimer = setTimeout(() => {
+          host.__mcpActive = false;
+          host.style.opacity = "0";
+        }, 5000);
+      }
+    };
+
+    host.__mcpShowPointer = ({ x, y, kind = "click", rect = null } = {}) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      host.__mcpActive = true;
+      host.style.opacity = "1";
+      const cx = Math.max(8, Math.min(window.innerWidth - 8, Math.round(x)));
+      const cy = Math.max(8, Math.min(window.innerHeight - 8, Math.round(y)));
+      host.__mcpCursorPos = { x: cx, y: cy };
+      aiCursor.classList.add("show");
+      aiCursor.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+
+      if (rect && rect.width > 0 && rect.height > 0) {
+        targetRing.classList.toggle("is-type", kind === "type");
+        targetRing.style.left = `${Math.round(rect.left - 4)}px`;
+        targetRing.style.top = `${Math.round(rect.top - 4)}px`;
+        targetRing.style.width = `${Math.round(rect.width + 8)}px`;
+        targetRing.style.height = `${Math.round(rect.height + 8)}px`;
+        targetRing.classList.add("show");
+        clearTimeout(host.__mcpRingTimer);
+        host.__mcpRingTimer = setTimeout(() => {
+          targetRing.classList.remove("show");
+        }, 900);
+      }
+
+      if (kind === "click") {
+        aiCursor.classList.add("clicking");
+        const rip = document.createElement("div");
+        rip.className = "ripple";
+        rip.style.left = `${cx}px`;
+        rip.style.top = `${cy}px`;
+        root.appendChild(rip);
+        setTimeout(() => aiCursor.classList.remove("clicking"), 140);
+        setTimeout(() => rip.remove(), 560);
+      }
+
+      if (!host.__mcpPaused) {
+        clearTimeout(host.__mcpTimer);
+        host.__mcpTimer = setTimeout(() => {
+          host.__mcpActive = false;
+          host.style.opacity = "0";
+        }, 5500);
+      }
+    };
+
     (document.documentElement || document.body)?.appendChild(host);
   }
 
-  if (host.__mcpTitle) host.__mcpTitle.textContent = bannerTitle;
-  if (host.__mcpAction) host.__mcpAction.textContent = action;
-  if (host.__mcpStopBtn) host.__mcpStopBtn.textContent = stopLabel;
+  host.__mcpLabels = L;
+  if (!paused) {
+    host.__mcpLastAction = String(opts.action || L.active);
+  }
+  if (host.__mcpAction) host.__mcpAction.textContent = actionText;
+  if (host.__mcpPauseBtn) {
+    host.__mcpPauseBtn.textContent = hudStyle === "instrument" ? L.pauseKey : L.pauseBtn;
+  }
+  if (host.__mcpResumeBtn) {
+    host.__mcpResumeBtn.textContent = hudStyle === "instrument" ? L.resumeKey : L.resumeBtn;
+  }
+  if (host.__mcpStopBtn) {
+    host.__mcpStopBtn.textContent =
+      hudStyle === "instrument" ? L.stopKey : hudStyle === "corner" ? L.stopFull : L.stopNotch;
+  }
+
+  updateProgressVisual(host, progress);
+  applyPausedVisual(host, paused);
 
   host.__mcpActive = true;
   host.style.opacity = "1";
-  clearTimeout(host.__mcpTimer);
-  host.__mcpTimer = setTimeout(() => {
-    host.__mcpActive = false;
-    host.style.opacity = "0";
-  }, 5500);
+  if (!paused) {
+    clearTimeout(host.__mcpTimer);
+    host.__mcpTimer = setTimeout(() => {
+      host.__mcpActive = false;
+      host.style.opacity = "0";
+    }, 5500);
+  }
 }
 
 /**
- * Immediately remove the Antigravity automation HUD overlay (e.g. on Kill Switch or Disconnect).
+ * Immediately remove the ClickGravity HUD overlay and any Set-of-Mark badges.
  */
 export function injectedClearHud() {
   const host = document.getElementById("__chrome_mcp_pilot_hud__");
   if (host) {
     clearTimeout(host.__mcpTimer);
+    clearTimeout(host.__mcpRingTimer);
     host.__mcpActive = false;
     if (host.__mcpEscHandler) {
       window.removeEventListener("keydown", host.__mcpEscHandler, true);
     }
     host.remove();
   }
+  const som = document.getElementById("__chrome_mcp_pilot_som__");
+  if (som) som.remove();
+}
+
+/**
+ * Overlay temporary Set-of-Mark [e1], [e2] badges on visible interactive elements
+ * across document, open Shadow DOM, and same-origin iframes (closed Shadow DOM overlay).
+ */
+export function injectedSetOfMarkShow() {
+  const SOM_ID = "__chrome_mcp_pilot_som__";
+  const old = document.getElementById(SOM_ID);
+  if (old) old.remove();
+
+  const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+
+  const host = document.createElement("div");
+  host.id = SOM_ID;
+  host.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;";
+  const shadow = host.attachShadow({ mode: "closed" });
+
+  const style = document.createElement("style");
+  style.textContent =
+    ".som-badge{position:fixed;padding:1.5px 5px;border-radius:5px;font:800 10.5px/1.15 ui-monospace,SFMono-Regular,Menlo,monospace;" +
+    "color:#fff;background:#7c3aed;border:1.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.34);transform:translate(-30%,-42%);}";
+  shadow.appendChild(style);
+
+  const placed = [];
+  let count = 0;
+
+  const findVisibleProxy = (el) => {
+    const win = el.ownerDocument?.defaultView || window;
+    const tag = el.tagName.toLowerCase();
+    if (tag === "input") {
+      const t = (el.getAttribute("type") || "").toLowerCase();
+      if (t === "radio" || t === "checkbox") {
+        if (el.labels && el.labels[0]) return el.labels[0];
+        if (el.id) {
+          const lbl = el.ownerDocument?.querySelector?.(`label[for="${CSS.escape(el.id)}"]`);
+          if (lbl) return lbl;
+        }
+        const parentLbl = el.closest("label");
+        if (parentLbl) return parentLbl;
+        if (el.parentElement) return el.parentElement;
+      }
+    }
+    const s = win.getComputedStyle(el);
+    if (!s || s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) === 0) return null;
+    return el;
+  };
+
+  const scan = (root, offsetX, offsetY) => {
+    let nodes = [];
+    try {
+      nodes = root.querySelectorAll("[data-mcp-pilot-ref]");
+    } catch {
+      return;
+    }
+    for (const el of nodes) {
+      const ref = el.getAttribute("data-mcp-pilot-ref");
+      if (!ref) continue;
+      const win = el.ownerDocument?.defaultView || window;
+      let target = el;
+      const s = win.getComputedStyle(el);
+      let r = el.getBoundingClientRect();
+      if (!s || s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) === 0 || r.width <= 0 || r.height <= 0) {
+        const proxy = findVisibleProxy(el);
+        if (!proxy) continue;
+        target = proxy;
+        r = target.getBoundingClientRect();
+      }
+      const x = r.left + offsetX;
+      const y = r.top + offsetY;
+      if (r.width <= 0 || r.height <= 0) continue;
+      if (x + r.width < 0 || x > vw || y + r.height < 0 || y > vh) continue;
+
+      const bx = Math.max(8, Math.min(vw - 26, Math.round(x)));
+      const by = Math.max(8, Math.min(vh - 14, Math.round(y)));
+      if (placed.some((p) => Math.abs(p.x - bx) < 14 && Math.abs(p.y - by) < 14)) continue;
+      placed.push({ x: bx, y: by });
+
+      const badge = document.createElement("div");
+      badge.className = "som-badge";
+      badge.textContent = ref;
+      badge.style.left = `${bx}px`;
+      badge.style.top = `${by}px`;
+      shadow.appendChild(badge);
+      count += 1;
+    }
+
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return;
+    }
+    for (const el of all) {
+      if (el.shadowRoot) scan(el.shadowRoot, offsetX, offsetY);
+      if (el.tagName === "IFRAME") {
+        try {
+          const idoc = el.contentDocument;
+          if (idoc) {
+            const ir = el.getBoundingClientRect();
+            scan(idoc, offsetX + ir.left, offsetY + ir.top);
+          }
+        } catch {}
+      }
+    }
+  };
+
+  scan(document, 0, 0);
+  (document.documentElement || document.body)?.appendChild(host);
+  return { ok: true, count };
+}
+
+/**
+ * Remove the temporary Set-of-Mark badge overlay.
+ */
+export function injectedSetOfMarkHide() {
+  const som = document.getElementById("__chrome_mcp_pilot_som__");
+  if (som) som.remove();
+  return { ok: true };
 }
 
 /**
  * Capture a lightweight interactive DOM & accessibility snapshot.
- * Tags every interactive element with data-mcp-pilot-ref="eN" (including open Shadow DOM).
+ * Tags every interactive element with data-mcp-pilot-ref="eN"
+ * (supports open Shadow DOM, same-origin iframes, hidden custom radios/checkboxes,
+ * non-spam clickable cards, and elementFromPoint occlusion checks).
  */
 export function injectedSnapshot(options) {
   const maxElements = Math.min(Math.max(Number(options?.maxElements) || 150, 10), 500);
@@ -199,32 +759,54 @@ export function injectedSnapshot(options) {
   const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
   const vh = window.innerHeight || document.documentElement.clientHeight || 800;
 
-  // Clear previous ref tags cleanly before re-indexing
+  const getWin = (node) => node?.ownerDocument?.defaultView || window;
+
+  // Clear previous ref tags cleanly across document, open Shadow DOM, and same-origin iframes
   const clearOldRefs = (root) => {
-    for (const el of root.querySelectorAll("[data-mcp-pilot-ref]")) {
+    let tagged = [];
+    try {
+      tagged = root.querySelectorAll("[data-mcp-pilot-ref]");
+    } catch {
+      return;
+    }
+    for (const el of tagged) {
       el.removeAttribute("data-mcp-pilot-ref");
     }
-    for (const el of root.querySelectorAll("*")) {
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return;
+    }
+    for (const el of all) {
       if (el.shadowRoot) clearOldRefs(el.shadowRoot);
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) clearOldRefs(el.contentDocument);
+        } catch {}
+      }
     }
   };
   clearOldRefs(document);
 
-  const isVisible = (el) => {
-    const style = window.getComputedStyle(el);
+  const isVisible = (el, offsetX = 0, offsetY = 0) => {
+    const win = getWin(el);
+    const style = win.getComputedStyle(el);
     if (!style || style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) === 0) {
       return false;
     }
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
     if (includeViewportOnly) {
-      if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) return false;
+      const left = rect.left + offsetX;
+      const top = rect.top + offsetY;
+      if (top + rect.height < 0 || top > vh || left + rect.width < 0 || left > vw) return false;
     }
     return true;
   };
 
   // Detect visible label/wrapper proxies for visually hidden custom radio/checkbox controls (Tailwind sr-only, MUI, Next.js)
-  const findVisibleControlProxy = (el) => {
+  const findVisibleControlProxy = (el, offsetX, offsetY) => {
     const tag = el.tagName.toLowerCase();
     if (tag !== "input") return null;
     const type = (el.getAttribute("type") || "").toLowerCase();
@@ -232,20 +814,21 @@ export function injectedSnapshot(options) {
 
     if (el.labels && el.labels.length > 0) {
       for (const lbl of el.labels) {
-        if (isVisible(lbl)) return lbl;
+        if (isVisible(lbl, offsetX, offsetY)) return lbl;
       }
     }
     if (el.id) {
-      const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : document;
+      const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : el.ownerDocument || document;
       const explicitLabel = rootNode.querySelector?.(`label[for="${CSS.escape(el.id)}"]`);
-      if (explicitLabel && isVisible(explicitLabel)) return explicitLabel;
+      if (explicitLabel && isVisible(explicitLabel, offsetX, offsetY)) return explicitLabel;
     }
     const parentLabel = el.closest("label");
-    if (parentLabel && isVisible(parentLabel)) return parentLabel;
+    if (parentLabel && isVisible(parentLabel, offsetX, offsetY)) return parentLabel;
 
-    const style = window.getComputedStyle(el);
+    const win = getWin(el);
+    const style = win.getComputedStyle(el);
     const parent = el.parentElement;
-    if (parent && style && style.display !== "none" && style.visibility !== "hidden" && isVisible(parent)) {
+    if (parent && style && style.display !== "none" && style.visibility !== "hidden" && isVisible(parent, offsetX, offsetY)) {
       const pRect = parent.getBoundingClientRect();
       if (pRect.width > 0 && pRect.height > 0 && pRect.width <= 800 && pRect.height <= 240) {
         return parent;
@@ -255,6 +838,7 @@ export function injectedSnapshot(options) {
   };
 
   const getAccessibleName = (el) => {
+    const doc = el.ownerDocument || document;
     const ariaLabel = el.getAttribute("aria-label");
     if (ariaLabel && ariaLabel.trim()) return ariaLabel.trim();
 
@@ -262,14 +846,14 @@ export function injectedSnapshot(options) {
     if (labelledBy) {
       const joined = labelledBy
         .split(/\s+/)
-        .map((id) => document.getElementById(id)?.innerText?.trim() || "")
+        .map((id) => doc.getElementById(id)?.innerText?.trim() || "")
         .filter(Boolean)
         .join(" ");
       if (joined) return joined;
     }
 
     if (el.id) {
-      const explicitLabel = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      const explicitLabel = doc.querySelector(`label[for="${CSS.escape(el.id)}"]`);
       if (explicitLabel?.innerText?.trim()) return explicitLabel.innerText.trim();
     }
 
@@ -296,17 +880,114 @@ export function injectedSnapshot(options) {
     return "";
   };
 
+  const isOccluded = (targetEl) => {
+    const doc = targetEl.ownerDocument || document;
+    const win = doc.defaultView || window;
+    const r = targetEl.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const fvw = win.innerWidth || doc.documentElement.clientWidth || vw;
+    const fvh = win.innerHeight || doc.documentElement.clientHeight || vh;
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (cx < 0 || cx > fvw || cy < 0 || cy > fvh) return false;
+    const topEl = doc.elementFromPoint?.(cx, cy);
+    if (!topEl) return false;
+    if (topEl.id === "__chrome_mcp_pilot_hud__" || topEl.id === "__chrome_mcp_pilot_som__") return false;
+    if (topEl === targetEl || targetEl.contains(topEl) || topEl.contains(targetEl)) return false;
+    return true;
+  };
+
   const collected = [];
   const seen = new Set();
+  const coveredControlIds = new Set();
   let seq = 0;
 
-  const visitRoot = (root) => {
-    const nodes = root.querySelectorAll(INTERACTIVE_SELECTOR);
+  const pushElement = (el, rectSource, offsetX, offsetY, { forcedRole = "", inIframe = false, visualProxy = null } = {}) => {
+    const tag = el.tagName.toLowerCase();
+    const inputType = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : "";
+    const role = forcedRole || el.getAttribute("role") || (tag === "a" ? "link" : tag === "button" ? "button" : tag);
+    let name = getAccessibleName(el).slice(0, 120);
+    if (!name && visualProxy) {
+      name = (visualProxy.innerText || visualProxy.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    }
+    if (!name && (inputType === "radio" || inputType === "checkbox")) {
+      name = (el.getAttribute("value") || "").trim().slice(0, 120);
+    }
+    const placeholder = (el.getAttribute("placeholder") || "").slice(0, 80);
+
+    if (filterText) {
+      const hay = `${role} ${inputType} ${name} ${placeholder} ${el.getAttribute("name") || ""}`.toLowerCase();
+      if (!hay.includes(filterText)) return;
+    }
+
+    seq += 1;
+    const ref = `e${seq}`;
+    el.setAttribute("data-mcp-pilot-ref", ref);
+    if (el.id) coveredControlIds.add(el.id);
+
+    const rect = rectSource.getBoundingClientRect();
+    const item = {
+      ref,
+      tag,
+      role,
+      name,
+      rect: {
+        x: Math.round(rect.left + offsetX),
+        y: Math.round(rect.top + offsetY),
+        w: Math.round(rect.width),
+        h: Math.round(rect.height),
+      },
+    };
+
+    if (inIframe) item.inIframe = true;
+    if (inputType) item.type = inputType;
+    if (placeholder && placeholder !== name) item.placeholder = placeholder;
+    if (el.disabled || el.getAttribute("aria-disabled") === "true") item.disabled = true;
+    if (isOccluded(rectSource)) item.occluded = true;
+
+    if (tag === "a" && el.getAttribute("href")) {
+      item.href = String(el.href || el.getAttribute("href")).slice(0, 200);
+    }
+
+    if (tag === "input") {
+      if (inputType === "checkbox" || inputType === "radio") {
+        item.checked = Boolean(el.checked);
+      } else if (inputType === "password") {
+        // SECURITY: never read back password plaintexts into LLM context
+        item.masked = true;
+        item.valueLength = (el.value || "").length;
+      } else if (el.value) {
+        item.value = String(el.value).slice(0, 120);
+      }
+    } else if (tag === "textarea" && el.value) {
+      item.value = String(el.value).slice(0, 120);
+    } else if (tag === "select") {
+      item.value = el.value;
+      item.options = Array.from(el.options || [])
+        .slice(0, 25)
+        .map((o) => ({ value: o.value, label: (o.textContent || "").trim().slice(0, 60), selected: o.selected }));
+    } else if (el.isContentEditable) {
+      item.contentEditable = true;
+      const txt = (el.innerText || "").trim();
+      if (txt) item.value = txt.slice(0, 120);
+    }
+
+    collected.push(item);
+  };
+
+  const visitRoot = (root, offsetX = 0, offsetY = 0, inIframe = false) => {
+    let nodes = [];
+    try {
+      nodes = root.querySelectorAll(INTERACTIVE_SELECTOR);
+    } catch {
+      return;
+    }
+
     for (const el of nodes) {
       if (collected.length >= maxElements) return;
       if (seen.has(el)) continue;
       seen.add(el);
-      if (el.id === "__chrome_mcp_pilot_hud__") continue;
+      if (el.id === "__chrome_mcp_pilot_hud__" || el.id === "__chrome_mcp_pilot_som__") continue;
 
       const tag = el.tagName.toLowerCase();
       const inputType = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : "";
@@ -314,90 +995,81 @@ export function injectedSnapshot(options) {
 
       let rectSource = el;
       let visualProxy = null;
-      if (!isVisible(el)) {
-        visualProxy = findVisibleControlProxy(el);
+      if (!isVisible(el, offsetX, offsetY)) {
+        visualProxy = findVisibleControlProxy(el, offsetX, offsetY);
         if (!visualProxy) continue;
         rectSource = visualProxy;
       }
 
-      const role = el.getAttribute("role") || (tag === "a" ? "link" : tag === "button" ? "button" : tag);
-      let name = getAccessibleName(el).slice(0, 120);
-      if (!name && visualProxy) {
-        name = (visualProxy.innerText || visualProxy.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120);
-      }
-      if (!name && (inputType === "radio" || inputType === "checkbox")) {
-        name = (el.getAttribute("value") || "").trim().slice(0, 120);
-      }
-      const placeholder = (el.getAttribute("placeholder") || "").slice(0, 80);
-
-      if (filterText) {
-        const hay = `${role} ${inputType} ${name} ${placeholder} ${el.getAttribute("name") || ""}`.toLowerCase();
-        if (!hay.includes(filterText)) continue;
-      }
-
-      seq += 1;
-      const ref = `e${seq}`;
-      el.setAttribute("data-mcp-pilot-ref", ref);
-
-      const rect = rectSource.getBoundingClientRect();
-      const item = {
-        ref,
-        tag,
-        role,
-        name,
-        rect: {
-          x: Math.round(rect.left),
-          y: Math.round(rect.top),
-          w: Math.round(rect.width),
-          h: Math.round(rect.height),
-        },
-      };
-
-      if (inputType) item.type = inputType;
-      if (placeholder && placeholder !== name) item.placeholder = placeholder;
-      if (el.disabled || el.getAttribute("aria-disabled") === "true") item.disabled = true;
-
-      if (tag === "a" && el.getAttribute("href")) {
-        item.href = String(el.href || el.getAttribute("href")).slice(0, 200);
-      }
-
-      if (tag === "input") {
-        if (inputType === "checkbox" || inputType === "radio") {
-          item.checked = Boolean(el.checked);
-        } else if (inputType === "password") {
-          // SECURITY: never read back password plaintexts into LLM context
-          item.masked = true;
-          item.valueLength = (el.value || "").length;
-        } else if (el.value) {
-          item.value = String(el.value).slice(0, 120);
-        }
-      } else if (tag === "textarea" && el.value) {
-        item.value = String(el.value).slice(0, 120);
-      } else if (tag === "select") {
-        item.value = el.value;
-        item.options = Array.from(el.options || [])
-          .slice(0, 25)
-          .map((o) => ({ value: o.value, label: (o.textContent || "").trim().slice(0, 60), selected: o.selected }));
-      } else if (el.isContentEditable) {
-        item.contentEditable = true;
-        const txt = (el.innerText || "").trim();
-        if (txt) item.value = txt.slice(0, 120);
-      }
-
-      collected.push(item);
+      pushElement(el, rectSource, offsetX, offsetY, { inIframe, visualProxy });
     }
 
-    // Traverse open shadow roots
-    for (const el of root.querySelectorAll("*")) {
+    // Non-spam clickable label[for] (only if target control wasn't already captured)
+    try {
+      for (const lbl of root.querySelectorAll("label[for]")) {
+        if (collected.length >= maxElements) return;
+        if (seen.has(lbl)) continue;
+        const forId = lbl.getAttribute("for");
+        if (!forId || coveredControlIds.has(forId)) continue;
+        if (!isVisible(lbl, offsetX, offsetY)) continue;
+        seen.add(lbl);
+        pushElement(lbl, lbl, offsetX, offsetY, { forcedRole: "label", inIframe });
+      }
+    } catch {}
+
+    // Non-spam clickable div / li cards (cursor: pointer without nested/ancestor interactive controls)
+    try {
+      const ANCESTOR_INTERACTIVE = "a[href],button,label,[role='button'],[role='link']";
+      const DESC_INTERACTIVE = "a[href],button,input,select,textarea";
+      for (const el of root.querySelectorAll("div,li")) {
+        if (collected.length >= maxElements) return;
+        if (seen.has(el)) continue;
+        if (el.id === "__chrome_mcp_pilot_hud__" || el.id === "__chrome_mcp_pilot_som__") continue;
+        const win = getWin(el);
+        const style = win.getComputedStyle(el);
+        if (!style || style.cursor !== "pointer") continue;
+        if (el.parentElement) {
+          const pStyle = win.getComputedStyle(el.parentElement);
+          if (pStyle && pStyle.cursor === "pointer") continue;
+        }
+        if (!isVisible(el, offsetX, offsetY)) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 16 || rect.width > 600 || rect.height < 16 || rect.height > 180) continue;
+        if (el.closest(ANCESTOR_INTERACTIVE)) continue;
+        if (el.querySelector(DESC_INTERACTIVE)) continue;
+        const txt = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+        if (txt.length < 1 || txt.length > 100) continue;
+        seen.add(el);
+        pushElement(el, el, offsetX, offsetY, { forcedRole: "clickable", inIframe });
+      }
+    } catch {}
+
+    // Traverse open shadow roots and accessible same-origin iframes
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return;
+    }
+    for (const el of all) {
       if (collected.length >= maxElements) return;
-      if (el.shadowRoot) visitRoot(el.shadowRoot);
+      if (el.shadowRoot) visitRoot(el.shadowRoot, offsetX, offsetY, inIframe);
+      if (el.tagName === "IFRAME") {
+        try {
+          const idoc = el.contentDocument;
+          if (idoc) {
+            const ir = el.getBoundingClientRect();
+            visitRoot(idoc, offsetX + ir.left, offsetY + ir.top, true);
+          }
+        } catch {}
+      }
     }
   };
 
-  visitRoot(scopeRoot);
+  visitRoot(scopeRoot, 0, 0, false);
 
   const headings = Array.from(scopeRoot.querySelectorAll("h1, h2, h3"))
-    .filter(isVisible)
+    .filter((h) => isVisible(h, 0, 0))
     .slice(0, 12)
     .map((h) => `${h.tagName.toLowerCase()}: ${(h.innerText || "").replace(/\s+/g, " ").trim().slice(0, 100)}`);
 
@@ -418,10 +1090,16 @@ export function injectedSnapshot(options) {
       lines.push(`Headings: ${headings.slice(0, 6).join(" | ")}`);
     }
     for (const item of collected) {
-      const kind = item.type ? `${item.tag}(${item.type})` : item.role !== item.tag ? `${item.tag}/${item.role}` : item.tag;
+      const kind = item.type
+        ? `${item.tag}(${item.type})`
+        : item.role !== item.tag
+          ? `${item.tag}/${item.role}`
+          : item.tag;
       const parts = [`[${item.ref}]`, kind];
       if (item.name) parts.push(`"${item.name}"`);
       else if (item.placeholder) parts.push(`placeholder="${item.placeholder}"`);
+      if (item.inIframe) parts.push("[iframe]");
+      if (item.occluded) parts.push("[occluded]");
       if (item.disabled) parts.push("[disabled]");
       if (item.checked !== undefined) parts.push(item.checked ? "[checked]" : "[unchecked]");
       if (item.masked) parts.push(`[masked len=${item.valueLength || 0}]`);
@@ -481,34 +1159,55 @@ export function injectedReadPage(options) {
 }
 
 /**
- * Click an element by snapshot ref or CSS selector (supports open Shadow DOM).
+ * Click an element by snapshot ref or CSS selector
+ * (supports open Shadow DOM, same-origin iframes, hidden custom radios/checkboxes, and AI cursor ripple).
  */
 export function injectedClick(options) {
-  const findTarget = (root, ref, selector) => {
+  const findTarget = (root, ref, selector, offsetX = 0, offsetY = 0) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return { el: direct, offsetX, offsetY };
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
-        const hit = findTarget(el.shadowRoot, ref, selector);
+        const hit = findTarget(el.shadowRoot, ref, selector, offsetX, offsetY);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const ir = el.getBoundingClientRect();
+            const hit = findTarget(el.contentDocument, ref, selector, offsetX + ir.left, offsetY + ir.top);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;
   };
 
-  const el = findTarget(document, options?.ref, options?.selector);
-  if (!el) {
+  const found = findTarget(document, options?.ref, options?.selector);
+  if (!found) {
     throw new Error(`Element not found (${options?.ref || options?.selector}). Call browser_snapshot first.`);
   }
+  const { el, offsetX, offsetY } = found;
+  const doc = el.ownerDocument || document;
+  const win = doc.defaultView || window;
 
   const tag = el.tagName.toLowerCase();
   const inputType = tag === "input" ? (el.getAttribute("type") || "").toLowerCase() : "";
   const isCheckable = tag === "input" && (inputType === "radio" || inputType === "checkbox");
 
   const isClickableVisible = (node) => {
-    const s = window.getComputedStyle(node);
+    const s = win.getComputedStyle(node);
     if (!s || s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) === 0) return false;
     if (s.pointerEvents === "none") return false;
     const r = node.getBoundingClientRect();
@@ -520,7 +1219,7 @@ export function injectedClick(options) {
     const candidates = [];
     if (el.labels && el.labels.length > 0) candidates.push(...el.labels);
     if (el.id) {
-      const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : document;
+      const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : doc;
       const explicit = rootNode.querySelector?.(`label[for="${CSS.escape(el.id)}"]`);
       if (explicit) candidates.push(explicit);
     }
@@ -538,6 +1237,13 @@ export function injectedClick(options) {
   const cy = rect.top + rect.height / 2;
   const buttonCode = options?.button === "right" ? 2 : 0;
 
+  document.getElementById("__chrome_mcp_pilot_hud__")?.__mcpShowPointer?.({
+    x: cx + offsetX,
+    y: cy + offsetY,
+    kind: "click",
+    rect: { left: rect.left + offsetX, top: rect.top + offsetY, width: rect.width, height: rect.height },
+  });
+
   if (typeof clickTarget.focus === "function") clickTarget.focus({ preventScroll: true });
 
   const common = {
@@ -550,13 +1256,13 @@ export function injectedClick(options) {
     buttons: buttonCode === 2 ? 2 : 1,
   };
 
-  clickTarget.dispatchEvent(new PointerEvent("pointerdown", common));
-  clickTarget.dispatchEvent(new MouseEvent("mousedown", common));
-  clickTarget.dispatchEvent(new PointerEvent("pointerup", { ...common, buttons: 0 }));
-  clickTarget.dispatchEvent(new MouseEvent("mouseup", { ...common, buttons: 0 }));
+  clickTarget.dispatchEvent(new win.PointerEvent("pointerdown", common));
+  clickTarget.dispatchEvent(new win.MouseEvent("mousedown", common));
+  clickTarget.dispatchEvent(new win.PointerEvent("pointerup", { ...common, buttons: 0 }));
+  clickTarget.dispatchEvent(new win.MouseEvent("mouseup", { ...common, buttons: 0 }));
 
   if (buttonCode === 2) {
-    clickTarget.dispatchEvent(new MouseEvent("contextmenu", common));
+    clickTarget.dispatchEvent(new win.MouseEvent("contextmenu", common));
   } else {
     clickTarget.click();
     // If clicking the associated label didn't toggle the underlying input, click the input directly
@@ -564,7 +1270,7 @@ export function injectedClick(options) {
       el.click();
     }
     if (options?.doubleClick) {
-      clickTarget.dispatchEvent(new MouseEvent("dblclick", common));
+      clickTarget.dispatchEvent(new win.MouseEvent("dblclick", common));
     }
   }
 
@@ -591,30 +1297,57 @@ export function injectedClick(options) {
  * Uses native value setters for React / Vue / Angular compatibility.
  */
 export function injectedType(options) {
-  const findTarget = (root, ref, selector) => {
+  const findTarget = (root, ref, selector, offsetX = 0, offsetY = 0) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return { el: direct, offsetX, offsetY };
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
-        const hit = findTarget(el.shadowRoot, ref, selector);
+        const hit = findTarget(el.shadowRoot, ref, selector, offsetX, offsetY);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const ir = el.getBoundingClientRect();
+            const hit = findTarget(el.contentDocument, ref, selector, offsetX + ir.left, offsetY + ir.top);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;
   };
 
-  const el = findTarget(document, options?.ref, options?.selector);
-  if (!el) {
+  const found = findTarget(document, options?.ref, options?.selector);
+  if (!found) {
     throw new Error(`Input element not found (${options?.ref || options?.selector}). Call browser_snapshot first.`);
   }
+  const { el, offsetX, offsetY } = found;
+  const win = el.ownerDocument?.defaultView || window;
 
   const text = String(options?.text ?? "");
   const clearFirst = options?.clearFirst !== false;
   const pressEnter = Boolean(options?.pressEnter);
 
   el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+  const rect = el.getBoundingClientRect();
+  document.getElementById("__chrome_mcp_pilot_hud__")?.__mcpShowPointer?.({
+    x: rect.left + offsetX + rect.width / 2,
+    y: rect.top + offsetY + rect.height / 2,
+    kind: "type",
+    rect: { left: rect.left + offsetX, top: rect.top + offsetY, width: rect.width, height: rect.height },
+  });
+
   if (typeof el.focus === "function") el.focus({ preventScroll: true });
 
   const tag = el.tagName.toLowerCase();
@@ -624,10 +1357,10 @@ export function injectedType(options) {
     if (clearFirst) el.textContent = "";
     const next = clearFirst ? text : `${el.textContent || ""}${text}`;
     el.textContent = next;
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true, data: text, inputType: "insertText" }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new win.InputEvent("input", { bubbles: true, cancelable: true, data: text, inputType: "insertText" }));
+    el.dispatchEvent(new win.Event("change", { bubbles: true }));
   } else if (tag === "input" || tag === "textarea") {
-    const proto = tag === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const proto = tag === "textarea" ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
     const nativeSetter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
     const nextValue = clearFirst ? text : `${el.value || ""}${text}`;
     if (nativeSetter) {
@@ -635,17 +1368,17 @@ export function injectedType(options) {
     } else {
       el.value = nextValue;
     }
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true, data: text, inputType: "insertText" }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new win.InputEvent("input", { bubbles: true, cancelable: true, data: text, inputType: "insertText" }));
+    el.dispatchEvent(new win.Event("change", { bubbles: true }));
   } else {
     throw new Error(`Target element <${tag}> is not an editable input, textarea, or contenteditable element.`);
   }
 
   if (pressEnter) {
     const keyOpts = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
-    el.dispatchEvent(new KeyboardEvent("keydown", keyOpts));
-    el.dispatchEvent(new KeyboardEvent("keypress", keyOpts));
-    el.dispatchEvent(new KeyboardEvent("keyup", keyOpts));
+    el.dispatchEvent(new win.KeyboardEvent("keydown", keyOpts));
+    el.dispatchEvent(new win.KeyboardEvent("keypress", keyOpts));
+    el.dispatchEvent(new win.KeyboardEvent("keyup", keyOpts));
     const form = el.closest("form");
     if (form && typeof form.requestSubmit === "function") {
       try {
@@ -667,15 +1400,32 @@ export function injectedType(options) {
  * Batch-fill form fields (text, email, password, checkbox, radio, select) and optionally submit.
  */
 export function injectedFillForm(options) {
-  const findTarget = (root, ref, selector) => {
+  const findTarget = (root, ref, selector, offsetX = 0, offsetY = 0) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return { el: direct, offsetX, offsetY };
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
-        const hit = findTarget(el.shadowRoot, ref, selector);
+        const hit = findTarget(el.shadowRoot, ref, selector, offsetX, offsetY);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const ir = el.getBoundingClientRect();
+            const hit = findTarget(el.contentDocument, ref, selector, offsetX + ir.left, offsetY + ir.top);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;
@@ -687,16 +1437,26 @@ export function injectedFillForm(options) {
   let touchedPassword = false;
 
   for (const field of fields) {
-    const el = findTarget(document, field.ref, field.selector);
-    if (!el) {
+    const found = findTarget(document, field.ref, field.selector);
+    if (!found) {
       throw new Error(`Form field not found (${field.ref || field.selector}).`);
     }
+    const { el, offsetX, offsetY } = found;
+    const doc = el.ownerDocument || document;
+    const win = doc.defaultView || window;
     lastEl = el;
     el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
     if (typeof el.focus === "function") el.focus({ preventScroll: true });
 
     const tag = el.tagName.toLowerCase();
     const type = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : "";
+    const rect = el.getBoundingClientRect();
+    document.getElementById("__chrome_mcp_pilot_hud__")?.__mcpShowPointer?.({
+      x: rect.left + offsetX + rect.width / 2,
+      y: rect.top + offsetY + rect.height / 2,
+      kind: type === "checkbox" || type === "radio" ? "click" : "type",
+      rect: { left: rect.left + offsetX, top: rect.top + offsetY, width: rect.width, height: rect.height },
+    });
 
     if (tag === "input" && (type === "checkbox" || type === "radio")) {
       const desired =
@@ -706,7 +1466,7 @@ export function injectedFillForm(options) {
       if (el.checked !== desired) {
         const lbl =
           (el.labels && el.labels[0]) ||
-          (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null) ||
+          (el.id ? doc.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null) ||
           el.closest("label");
         if (lbl) lbl.click();
         if (el.checked !== desired) {
@@ -714,8 +1474,8 @@ export function injectedFillForm(options) {
         }
         if (el.checked !== desired) {
           el.checked = desired;
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-          el.dispatchEvent(new Event("change", { bubbles: true }));
+          el.dispatchEvent(new win.Event("input", { bubbles: true }));
+          el.dispatchEvent(new win.Event("change", { bubbles: true }));
         }
       }
       results.push({ target: field.ref || field.selector, type, checked: Boolean(el.checked) });
@@ -726,24 +1486,24 @@ export function injectedFillForm(options) {
       );
       if (!opt) throw new Error(`Option "${strVal}" not found in <select> (${field.ref || field.selector}).`);
       el.value = opt.value;
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.dispatchEvent(new win.Event("input", { bubbles: true }));
+      el.dispatchEvent(new win.Event("change", { bubbles: true }));
       results.push({ target: field.ref || field.selector, type: "select", value: opt.value });
     } else if (el.isContentEditable) {
       const strVal = String(field.value ?? "");
       el.textContent = strVal;
-      el.dispatchEvent(new InputEvent("input", { bubbles: true, data: strVal, inputType: "insertText" }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.dispatchEvent(new win.InputEvent("input", { bubbles: true, data: strVal, inputType: "insertText" }));
+      el.dispatchEvent(new win.Event("change", { bubbles: true }));
       results.push({ target: field.ref || field.selector, type: "contenteditable", length: strVal.length });
     } else if (tag === "input" || tag === "textarea") {
       const strVal = String(field.value ?? "");
       if (type === "password") touchedPassword = true;
-      const proto = tag === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const proto = tag === "textarea" ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
       const nativeSetter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
       if (nativeSetter) nativeSetter.call(el, strVal);
       else el.value = strVal;
-      el.dispatchEvent(new InputEvent("input", { bubbles: true, data: strVal, inputType: "insertText" }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.dispatchEvent(new win.InputEvent("input", { bubbles: true, data: strVal, inputType: "insertText" }));
+      el.dispatchEvent(new win.Event("change", { bubbles: true }));
       results.push({
         target: field.ref || field.selector,
         type: type || tag,
@@ -757,17 +1517,26 @@ export function injectedFillForm(options) {
 
   let submitted = false;
   if (options?.submitRef || options?.submitSelector) {
-    const btn = findTarget(document, options.submitRef, options.submitSelector);
-    if (!btn) {
+    const foundBtn = findTarget(document, options.submitRef, options.submitSelector);
+    if (!foundBtn) {
       throw new Error(`Submit element not found (${options.submitRef || options.submitSelector}).`);
     }
+    const { el: btn, offsetX, offsetY } = foundBtn;
     btn.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+    const br = btn.getBoundingClientRect();
+    document.getElementById("__chrome_mcp_pilot_hud__")?.__mcpShowPointer?.({
+      x: br.left + offsetX + br.width / 2,
+      y: br.top + offsetY + br.height / 2,
+      kind: "click",
+      rect: { left: br.left + offsetX, top: br.top + offsetY, width: br.width, height: br.height },
+    });
     btn.click();
     submitted = true;
   } else if (options?.pressEnterOnLast && lastEl) {
+    const lwin = lastEl.ownerDocument?.defaultView || window;
     const keyOpts = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
-    lastEl.dispatchEvent(new KeyboardEvent("keydown", keyOpts));
-    lastEl.dispatchEvent(new KeyboardEvent("keyup", keyOpts));
+    lastEl.dispatchEvent(new lwin.KeyboardEvent("keydown", keyOpts));
+    lastEl.dispatchEvent(new lwin.KeyboardEvent("keyup", keyOpts));
     const form = lastEl.closest("form");
     if (form && typeof form.requestSubmit === "function") {
       try {
@@ -781,38 +1550,108 @@ export function injectedFillForm(options) {
 }
 
 /**
- * Select an option in a <select> dropdown.
+ * Select an option in a native <select> OR custom ARIA dropdown (combobox / listbox).
  */
-export function injectedSelect(options) {
-  const findTarget = (root, ref, selector) => {
+export async function injectedSelect(options) {
+  const findTarget = (root, ref, selector, offsetX = 0, offsetY = 0) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return { el: direct, offsetX, offsetY };
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
-        const hit = findTarget(el.shadowRoot, ref, selector);
+        const hit = findTarget(el.shadowRoot, ref, selector, offsetX, offsetY);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const ir = el.getBoundingClientRect();
+            const hit = findTarget(el.contentDocument, ref, selector, offsetX + ir.left, offsetY + ir.top);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;
   };
 
-  const el = findTarget(document, options?.ref, options?.selector);
-  if (!el || el.tagName.toLowerCase() !== "select") {
+  const found = findTarget(document, options?.ref, options?.selector);
+  if (!found) {
     throw new Error(`Select element not found (${options?.ref || options?.selector}).`);
   }
+  const { el, offsetX, offsetY } = found;
+  const doc = el.ownerDocument || document;
+  const win = doc.defaultView || window;
   const wanted = String(options?.value ?? "");
-  const opt = Array.from(el.options).find(
-    (o) => o.value === wanted || (o.textContent || "").trim().toLowerCase() === wanted.toLowerCase()
-  );
-  if (!opt) {
-    throw new Error(`Option "${wanted}" not found in select element.`);
+  const wantedLower = wanted.toLowerCase();
+
+  el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+  const rect = el.getBoundingClientRect();
+  document.getElementById("__chrome_mcp_pilot_hud__")?.__mcpShowPointer?.({
+    x: rect.left + offsetX + rect.width / 2,
+    y: rect.top + offsetY + rect.height / 2,
+    kind: "type",
+    rect: { left: rect.left + offsetX, top: rect.top + offsetY, width: rect.width, height: rect.height },
+  });
+
+  if (el.tagName.toLowerCase() === "select") {
+    const opt = Array.from(el.options).find(
+      (o) => o.value === wanted || (o.textContent || "").trim().toLowerCase() === wantedLower
+    );
+    if (!opt) {
+      throw new Error(`Option "${wanted}" not found in select element.`);
+    }
+    el.value = opt.value;
+    el.dispatchEvent(new win.Event("input", { bubbles: true }));
+    el.dispatchEvent(new win.Event("change", { bubbles: true }));
+    return { ok: true, value: opt.value, label: (opt.textContent || "").trim() };
   }
-  el.value = opt.value;
-  el.dispatchEvent(new Event("input", { bubbles: true }));
-  el.dispatchEvent(new Event("change", { bubbles: true }));
-  return { ok: true, value: opt.value, label: (opt.textContent || "").trim() };
+
+  // Custom ARIA dropdown (combobox / listbox / aria-haspopup="listbox")
+  const role = (el.getAttribute("role") || "").toLowerCase();
+  const hasPopup = (el.getAttribute("aria-haspopup") || "").toLowerCase();
+  if (role === "combobox" || role === "listbox" || hasPopup === "listbox") {
+    if (el.getAttribute("aria-expanded") !== "true" && role !== "listbox") {
+      el.click();
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const controlledId = el.getAttribute("aria-controls") || el.getAttribute("aria-owns");
+    const container = (controlledId && doc.getElementById(controlledId)) || (role === "listbox" ? el : doc);
+    let optionNodes = Array.from(container.querySelectorAll("[role='option']"));
+    if (optionNodes.length === 0) {
+      optionNodes = Array.from(container.querySelectorAll("li"));
+    }
+    if (optionNodes.length === 0 && container !== doc) {
+      optionNodes = Array.from(doc.querySelectorAll("[role='option']"));
+    }
+    const hit = optionNodes.find((o) => {
+      const txt = (o.innerText || o.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+      const val = (o.getAttribute("data-value") || o.getAttribute("value") || "").toLowerCase();
+      return val === wantedLower || txt === wantedLower || txt.includes(wantedLower);
+    });
+    if (!hit) {
+      throw new Error(`Option "${wanted}" not found in custom ARIA dropdown.`);
+    }
+    hit.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+    hit.click();
+    return {
+      ok: true,
+      value: hit.getAttribute("data-value") || hit.getAttribute("value") || wanted,
+      label: (hit.innerText || hit.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80),
+      customDropdown: true,
+    };
+  }
+
+  throw new Error(`Element <${el.tagName.toLowerCase()}> is not a <select> or ARIA dropdown.`);
 }
 
 /**
@@ -822,12 +1661,28 @@ export function injectedPressKey(options) {
   const findTarget = (root, ref, selector) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return direct;
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
         const hit = findTarget(el.shadowRoot, ref, selector);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const hit = findTarget(el.contentDocument, ref, selector);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;
@@ -837,6 +1692,7 @@ export function injectedPressKey(options) {
     (options?.ref || options?.selector ? findTarget(document, options.ref, options.selector) : null) ||
     document.activeElement ||
     document.body;
+  const win = target.ownerDocument?.defaultView || window;
 
   if (typeof target.focus === "function") target.focus({ preventScroll: true });
 
@@ -851,9 +1707,9 @@ export function injectedPressKey(options) {
     bubbles: true,
     cancelable: true,
   };
-  target.dispatchEvent(new KeyboardEvent("keydown", init));
-  target.dispatchEvent(new KeyboardEvent("keypress", init));
-  target.dispatchEvent(new KeyboardEvent("keyup", init));
+  target.dispatchEvent(new win.KeyboardEvent("keydown", init));
+  target.dispatchEvent(new win.KeyboardEvent("keypress", init));
+  target.dispatchEvent(new win.KeyboardEvent("keyup", init));
 
   if (key === "Enter" && target.closest?.("form")) {
     try {
@@ -865,40 +1721,69 @@ export function injectedPressKey(options) {
 }
 
 /**
- * Hover over a target element.
+ * Hover over a target element (with AI cursor glide & highlight).
  */
 export function injectedHover(options) {
-  const findTarget = (root, ref, selector) => {
+  const findTarget = (root, ref, selector, offsetX = 0, offsetY = 0) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return { el: direct, offsetX, offsetY };
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
-        const hit = findTarget(el.shadowRoot, ref, selector);
+        const hit = findTarget(el.shadowRoot, ref, selector, offsetX, offsetY);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const ir = el.getBoundingClientRect();
+            const hit = findTarget(el.contentDocument, ref, selector, offsetX + ir.left, offsetY + ir.top);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;
   };
 
-  const el = findTarget(document, options?.ref, options?.selector);
-  if (!el) throw new Error(`Hover target not found (${options?.ref || options?.selector}).`);
+  const found = findTarget(document, options?.ref, options?.selector);
+  if (!found) throw new Error(`Hover target not found (${options?.ref || options?.selector}).`);
+  const { el, offsetX, offsetY } = found;
+  const win = el.ownerDocument?.defaultView || window;
 
   el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
   const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  document.getElementById("__chrome_mcp_pilot_hud__")?.__mcpShowPointer?.({
+    x: cx + offsetX,
+    y: cy + offsetY,
+    kind: "hover",
+    rect: { left: rect.left + offsetX, top: rect.top + offsetY, width: rect.width, height: rect.height },
+  });
+
   const init = {
     bubbles: true,
     cancelable: true,
     composed: true,
-    clientX: rect.left + rect.width / 2,
-    clientY: rect.top + rect.height / 2,
+    clientX: cx,
+    clientY: cy,
   };
-  el.dispatchEvent(new PointerEvent("pointerover", init));
-  el.dispatchEvent(new PointerEvent("pointerenter", { ...init, bubbles: false }));
-  el.dispatchEvent(new MouseEvent("mouseover", init));
-  el.dispatchEvent(new MouseEvent("mouseenter", { ...init, bubbles: false }));
-  el.dispatchEvent(new MouseEvent("mousemove", init));
+  el.dispatchEvent(new win.PointerEvent("pointerover", init));
+  el.dispatchEvent(new win.PointerEvent("pointerenter", { ...init, bubbles: false }));
+  el.dispatchEvent(new win.MouseEvent("mouseover", init));
+  el.dispatchEvent(new win.MouseEvent("mouseenter", { ...init, bubbles: false }));
+  el.dispatchEvent(new win.MouseEvent("mousemove", init));
   return { ok: true, tag: el.tagName.toLowerCase() };
 }
 
@@ -909,12 +1794,28 @@ export function injectedScroll(options) {
   const findTarget = (root, ref, selector) => {
     const query = ref ? `[data-mcp-pilot-ref="${CSS.escape(ref)}"]` : selector;
     if (!query) return null;
-    const direct = root.querySelector(query);
-    if (direct) return direct;
-    for (const el of root.querySelectorAll("*")) {
+    try {
+      const direct = root.querySelector(query);
+      if (direct) return direct;
+    } catch {}
+    let all = [];
+    try {
+      all = root.querySelectorAll("*");
+    } catch {
+      return null;
+    }
+    for (const el of all) {
       if (el.shadowRoot) {
         const hit = findTarget(el.shadowRoot, ref, selector);
         if (hit) return hit;
+      }
+      if (el.tagName === "IFRAME") {
+        try {
+          if (el.contentDocument) {
+            const hit = findTarget(el.contentDocument, ref, selector);
+            if (hit) return hit;
+          }
+        } catch {}
       }
     }
     return null;

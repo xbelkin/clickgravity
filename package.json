@@ -1,17 +1,17 @@
 {
   "name": "antigravity-chrome",
-  "version": "1.3.1",
-  "description": "Antigravity-Chrome (反重力 Net.Coffee 优化版) — Zero-dependency, zero-debugger local MCP server & Manifest V3 Chrome extension with token-saving workflows, Antigravity Tab Group & AI tab cap, background mode, domain allowlist/denylist, payment guardrails, and instant Esc/Kill-Switch abort.",
+  "version": "2.0.0",
+  "description": "ClickGravity v2.0 (fork of Antigravity-Chrome) — Zero-dependency, zero-debugger local MCP server & Manifest V3 browser extension with AI cursor, 3 selectable HUD styles (Notch/Instrument/Corner), Set-of-Mark annotations, soft Pause/Resume, same-origin iframe & custom control support, and RU/EN/ZH UI.",
   "license": "MIT",
   "type": "module",
-  "author": "AIFansX (Net.Coffee)",
+  "author": "Aleksei Belkin (forked from AIFansX / Net.Coffee)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/AIFansX/Antigravity-Chrome.git"
+    "url": "https://github.com/xbelkin/clickgravity.git"
   },
-  "homepage": "https://github.com/AIFansX/Antigravity-Chrome#readme",
+  "homepage": "https://github.com/xbelkin/clickgravity#readme",
   "bugs": {
-    "url": "https://github.com/AIFansX/Antigravity-Chrome/issues"
+    "url": "https://github.com/xbelkin/clickgravity/issues"
   },
   "bin": {
     "antigravity-chrome": "./server/index.mjs"

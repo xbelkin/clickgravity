@@ -407,13 +407,18 @@ export const TOOL_DEFINITIONS = [
   {
     name: "browser_screenshot",
     description:
-      "Capture a PNG screenshot of the visible viewport of the active (or specified) tab and return it as an image.",
+      "Capture a PNG screenshot of the visible viewport of the active (or specified) tab and return it as an image. Set 'annotate: true' to overlay temporary Set-of-Mark [e1], [e2] badges on visible interactive elements before capture.",
     inputSchema: {
       type: "object",
       properties: {
         tabId: { type: "integer", description: "Optional tab ID (will be activated briefly to capture)." },
         format: { type: "string", enum: ["png", "jpeg"], description: "Image format (default: 'png')." },
         quality: { type: "integer", minimum: 10, maximum: 100, description: "JPEG quality (default: 85)." },
+        annotate: {
+          type: "boolean",
+          description:
+            "Overlay temporary Set-of-Mark [e1], [e2] badges on visible interactive elements before capturing, then auto-remove (default: false).",
+        },
       },
       additionalProperties: false,
     },

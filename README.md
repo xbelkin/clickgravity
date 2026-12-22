@@ -1,6 +1,6 @@
-# ClickGravity v2.1
+# ClickGravity v2.2
 
-**Безопасное, лёгкое и&nbsp;визуально приятное MCP-расширение для&nbsp;управления живым браузером (Chrome, Opera, Brave, Edge) без&nbsp;`debugger` и&nbsp;сторонних зависимостей.**
+**Безопасное, лёгкое и&nbsp;визуально приятное MCP-расширение для&nbsp;управления живым браузером (Chrome, Opera, Brave, Edge и&nbsp;Firefox) без&nbsp;`debugger` и&nbsp;сторонних зависимостей.**
 
 > Форк и&nbsp;глубокое развитие [AIFansX/Antigravity-Chrome](https://github.com/AIFansX/Antigravity-Chrome) под лицензией **MIT** — с&nbsp;добавлением лучших практик из&nbsp;`browser-use`, `Claude in Chrome` и&nbsp;`Playwright MCP` без&nbsp;их компромиссов по&nbsp;безопасности.
 
@@ -70,7 +70,20 @@
    ```
 5. Откройте боковую панель **ClickGravity**, вставьте `Pairing Token` и&nbsp;нажмите **«Подключить MCP»**. При&nbsp;желании выберите стиль HUD-панели (**A**, **C** или&nbsp;**D**).
 
-*(Опционально для&nbsp;максимальной защиты можно закрепить ID вашего расширения через переменную `CHROME_MCP_EXTENSION_ID` в&nbsp;`env`.)*
+*(Опционально для&nbsp;максимальной защиты можно закрепить ID вашего расширения через переменную `CHROME_MCP_EXTENSION_ID` в&nbsp;`env`. Для&nbsp;нескольких браузеров сразу укажите ID через запятую, например `operaId,firefoxUuid`.)*
+
+---
+
+## Установка в&nbsp;Firefox (Manifest V3)
+
+1. Соберите пакет для&nbsp;Firefox:
+   ```bash
+   npm run build:firefox
+   ```
+   Готовая папка появится в&nbsp;`dist/firefox/` (также можно упаковать её в&nbsp;`.zip` командой `cd dist/firefox && zip -qr ../clickgravity-firefox-2.2.0.zip .`).
+2. **Быстрый тест:** откройте `about:debugging#/runtime/this-firefox` → **Загрузить временное дополнение** → выберите `dist/firefox/manifest.json`.
+3. **Постоянная установка в&nbsp;обычный Firefox:** бесплатно подпишите `.zip` на&nbsp;`addons.mozilla.org` в&nbsp;режиме *«Распространять самостоятельно» (unlisted)* и&nbsp;установите полученный `.xpi` (либо используйте **Firefox Developer Edition**).
+4. После установки откройте боковую панель **ClickGravity**, нажмите **«Разрешить доступ к&nbsp;сайтам»** (разовое требование MV3 в&nbsp;Firefox), вставьте `Pairing Token` и&nbsp;подключитесь.
 
 ---
 

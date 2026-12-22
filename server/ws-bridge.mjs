@@ -17,6 +17,7 @@ const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 const AUTH_TIMEOUT_MS = 5000;
 const CHROME_EXT_ORIGIN_RE = /^chrome-extension:\/\/([a-p]{32})$/;
+const MOZ_EXT_ORIGIN_RE = /^moz-extension:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export function timingSafeTokenEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -42,12 +43,16 @@ export function validateUpgradeHeaders(req, { port, allowedExtensionId = "" }) {
   }
 
   const origin = String(req.headers.origin || "").trim();
-  const match = origin.match(CHROME_EXT_ORIGIN_RE);
+  const match = origin.match(CHROME_EXT_ORIGIN_RE) || origin.match(MOZ_EXT_ORIGIN_RE);
   if (!match) {
-    return { ok: false, status: 403, reason: "Forbidden Origin: only Chrome extensions may connect." };
+    return { ok: false, status: 403, reason: "Forbidden Origin: only Chrome or Firefox extensions may connect." };
   }
-  const extensionId = match[1];
-  if (allowedExtensionId && extensionId !== allowedExtensionId.trim().toLowerCase()) {
+  const extensionId = match[1].toLowerCase();
+  const allowedIds = String(allowedExtensionId || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowedIds.length > 0 && !allowedIds.includes(extensionId)) {
     return { ok: false, status: 403, reason: "Extension ID does not match CHROME_MCP_EXTENSION_ID." };
   }
 

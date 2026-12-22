@@ -91,8 +91,23 @@ let socket = null;
 let heartbeatTimer = null;
 const pendingApprovals = new Map();
 
-// Synchronous top-level MV3 setup
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+// Synchronous top-level MV3 setup (Chromium Side Panel or Firefox Sidebar)
+chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true })?.catch?.(() => {});
+if (!chrome.sidePanel && chrome.action?.onClicked) {
+  chrome.action.onClicked.addListener(() => {
+    try {
+      globalThis.browser?.sidebarAction?.toggle?.();
+    } catch {}
+  });
+}
+
+function getBridgeOriginExtensionId() {
+  try {
+    const host = new URL(chrome.runtime.getURL("")).hostname;
+    if (host) return host.toLowerCase();
+  } catch {}
+  return chrome.runtime.id;
+}
 
 function sanitizeSettingsPatch(raw = {}) {
   const clean = {};
@@ -465,7 +480,7 @@ async function broadcastState() {
       settings: publicSettingsView(settings),
       runtimeState: { ...runtimeState, aiTabCount: aiTabStats.closeableCount, managedAiTabCount: aiTabStats.managedCount },
       auditLogs: auditLogs.slice(0, 60),
-      extensionId: chrome.runtime.id,
+      extensionId: getBridgeOriginExtensionId(),
     });
   } catch {
     // Side panel may not be open — safe to ignore
@@ -668,11 +683,22 @@ async function requestHumanApproval({ tool, summary, tabUrl }) {
 }
 
 async function runInTab(tabId, func, args = []) {
-  const results = await chrome.scripting.executeScript({
-    target: { tabId },
-    func,
-    args,
-  });
+  let results;
+  try {
+    results = await chrome.scripting.executeScript({
+      target: { tabId },
+      func,
+      args,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/Missing host permission|Host permission|No host permission/i.test(msg)) {
+      throw new Error(
+        "Missing site permission in Firefox. Click 'Grant site access' in the ClickGravity sidebar or enable website access in about:addons."
+      );
+    }
+    throw err;
+  }
   const first = results?.[0];
   if (!first) {
     throw new Error("Script execution returned no result.");
@@ -1475,7 +1501,7 @@ async function triggerKillSwitch() {
 
 // Synchronous top-level MV3 listeners
 chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+  await chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true })?.catch?.(() => {});
   const { settings } = await chrome.storage.local.get("settings");
   if (!settings) {
     await chrome.storage.local.set({ settings: DEFAULT_SETTINGS });
@@ -1570,7 +1596,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             managedAiTabCount: aiTabStats.managedCount,
           },
           auditLogs: auditLogs.slice(0, 60),
-          extensionId: chrome.runtime.id,
+          extensionId: getBridgeOriginExtensionId(),
         });
         return;
       }

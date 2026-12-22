@@ -179,6 +179,53 @@ test("Security: blocks DNS rebinding, web page CSRF origins, wrong extension ID,
   );
   assert.equal(good.ok, true);
   assert.equal(good.extensionId, validExtId);
+
+  // 6. Firefox moz-extension://<uuid> passes (unpinned and multi-browser comma-separated pin)
+  const ffUuid = "550e8400-e29b-41d4-a716-446655440000";
+  const ffUnpinned = validateUpgradeHeaders(
+    {
+      url: "/bridge",
+      headers: {
+        host: `127.0.0.1:${port}`,
+        origin: `moz-extension://${ffUuid}`,
+        upgrade: "websocket",
+        "sec-websocket-key": "abc123",
+      },
+    },
+    { port }
+  );
+  assert.equal(ffUnpinned.ok, true);
+  assert.equal(ffUnpinned.extensionId, ffUuid);
+
+  const ffMultiPin = validateUpgradeHeaders(
+    {
+      url: "/bridge",
+      headers: {
+        host: `127.0.0.1:${port}`,
+        origin: `moz-extension://${ffUuid}`,
+        upgrade: "websocket",
+        "sec-websocket-key": "abc123",
+      },
+    },
+    { port, allowedExtensionId: `${validExtId},${ffUuid}` }
+  );
+  assert.equal(ffMultiPin.ok, true);
+  assert.equal(ffMultiPin.extensionId, ffUuid);
+
+  const ffBad = validateUpgradeHeaders(
+    {
+      url: "/bridge",
+      headers: {
+        host: `127.0.0.1:${port}`,
+        origin: "moz-extension://not-a-uuid",
+        upgrade: "websocket",
+        "sec-websocket-key": "abc123",
+      },
+    },
+    { port }
+  );
+  assert.equal(ffBad.ok, false);
+  assert.equal(ffBad.status, 403);
 });
 
 test("Security: blocks javascript:, file://, chrome://, and data: URLs in tool calls", () => {

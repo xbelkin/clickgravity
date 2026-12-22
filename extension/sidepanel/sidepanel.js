@@ -35,6 +35,10 @@ const I18N = {
     approvalBadge: "需确认",
     approve: "允许执行",
     deny: "拒绝",
+    ffPermTitle: "网站访问权限（Firefox）",
+    ffPermDesc: "Firefox 需要一次性确认扩展访问网页的权限。",
+    ffPermBtn: "授予网站访问权限",
+    ffPermGranted: "✓ 已授权网站访问",
     secConn: "本机 MCP 配对",
     port: "回环端口",
     extId: "扩展 ID（可选绑定）",
@@ -144,6 +148,10 @@ const I18N = {
     approvalBadge: "Confirm",
     approve: "Approve",
     deny: "Deny",
+    ffPermTitle: "Website access (Firefox)",
+    ffPermDesc: "Firefox requires a one-time approval for the extension to interact with web pages.",
+    ffPermBtn: "Grant site access",
+    ffPermGranted: "✓ Site access granted",
     secConn: "Local MCP pairing",
     port: "Loopback Port",
     extId: "Extension ID (Optional Pin)",
@@ -253,6 +261,10 @@ const I18N = {
     approvalBadge: "Проверка",
     approve: "Разрешить",
     deny: "Отклонить",
+    ffPermTitle: "Доступ к сайтам (Firefox)",
+    ffPermDesc: "Firefox требует разово подтвердить доступ расширения к веб-страницам.",
+    ffPermBtn: "Разрешить доступ к сайтам",
+    ffPermGranted: "✓ Доступ к сайтам выдан",
     secConn: "Локальное подключение MCP",
     port: "Локальный порт",
     extId: "ID расширения (опц.)",
@@ -367,6 +379,10 @@ const els = {
   approvalUrl: document.getElementById("approval-url"),
   btnApprove: document.getElementById("btn-approve"),
   btnDeny: document.getElementById("btn-deny"),
+  ffPermCard: document.getElementById("ff-perm-card"),
+  lblFfPermTitle: document.getElementById("lbl-ff-perm-title"),
+  lblFfPermDesc: document.getElementById("lbl-ff-perm-desc"),
+  btnFfGrant: document.getElementById("btn-ff-grant"),
   secConn: document.getElementById("sec-conn"),
   tokenSpotlight: document.getElementById("token-spotlight"),
   badgeTokenStep: document.getElementById("badge-token-step"),
@@ -561,6 +577,9 @@ function applyLanguage() {
   els.lblApprovalBadge.textContent = t("approvalBadge");
   els.btnApprove.textContent = t("approve");
   els.btnDeny.textContent = t("deny");
+  els.lblFfPermTitle.textContent = t("ffPermTitle");
+  els.lblFfPermDesc.textContent = t("ffPermDesc");
+  els.btnFfGrant.textContent = t("ffPermBtn");
   els.secConn.textContent = t("secConn");
   els.lblPort.textContent = t("port");
   els.lblExtId.textContent = t("extId");
@@ -1008,6 +1027,31 @@ els.btnDeny.addEventListener("click", async () => {
   await sendBg({ type: "RESOLVE_APPROVAL", approvalId: currentApprovalId, approved: false });
 });
 
+async function checkFirefoxHostPermissions() {
+  if (!els.ffPermCard) return;
+  if (location.protocol !== "moz-extension:" || !chrome.permissions?.contains) {
+    els.ffPermCard.classList.add("hidden");
+    return;
+  }
+  try {
+    const granted = await chrome.permissions.contains({ origins: ["http://*/*", "https://*/*"] });
+    els.ffPermCard.classList.toggle("hidden", Boolean(granted));
+  } catch {
+    els.ffPermCard.classList.add("hidden");
+  }
+}
+
+els.btnFfGrant?.addEventListener("click", async () => {
+  if (!chrome.permissions?.request) return;
+  try {
+    const granted = await chrome.permissions.request({ origins: ["http://*/*", "https://*/*"] });
+    if (granted) {
+      els.ffPermCard.classList.add("hidden");
+      flashPolicySaved(t("ffPermGranted"));
+    }
+  } catch {}
+});
+
 els.btnSavePolicy.addEventListener("click", async () => {
   const denylist = els.textareaDenylist.value
     .split(/\r?\n/)
@@ -1057,6 +1101,7 @@ chrome.runtime.onMessage.addListener((message) => {
 });
 
 applyLanguage();
+void checkFirefoxHostPermissions();
 const initial = await sendBg({ type: "GET_STATE" });
 if (initial?.ok) {
   renderState(initial);

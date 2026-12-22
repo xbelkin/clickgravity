@@ -1,4 +1,4 @@
-# ClickGravity v2.0
+# ClickGravity v2.1
 
 **Безопасное, лёгкое и&nbsp;визуально приятное MCP-расширение для&nbsp;управления живым браузером (Chrome, Opera, Brave, Edge) без&nbsp;`debugger` и&nbsp;сторонних зависимостей.**
 
@@ -6,9 +6,15 @@
 
 ---
 
-## Что нового в&nbsp;ClickGravity v2.0
+## Что нового в&nbsp;ClickGravity v2.1
 
-- **Визуальный AI-курсор («Неоновый фиолет»):** фирменная стрелка с&nbsp;биркой `AI` плавно перелетает к&nbsp;цели, мягко подсвечивает контур элемента (фиолетовый для&nbsp;кликов, изумрудный для&nbsp;ввода) и&nbsp;пускает короткую волну (ripple) при&nbsp;клике. Полностью прозрачно для&nbsp;кликов сайта (`pointer-events: none`).
+- **Единый дизайн Dynamic Notch / Obsidian Graphite:** боковая панель теперь выполнена в&nbsp;том&nbsp;же стиле, что и&nbsp;верхний «Островок» на&nbsp;странице — примагниченная тёмная шапка, лаконичные кнопки управления и&nbsp;живой акцентный цвет по&nbsp;всему интерфейсу.
+- **4&nbsp;формы AI-курсора на&nbsp;выбор:**
+  - `classic` — **Стрелка + бирка AI** (Figma-стиль)
+  - `halo` — **Белая стрелка с&nbsp;нимбом** (мягкое неоновое свечение)
+  - `ghost` — **Контурная стрелка** (прозрачная с&nbsp;неоновым краем)
+  - `reticle` — **Тактический прицел** (4&nbsp;уголка вокруг точки клика)
+- **9&nbsp;цветов палитры в&nbsp;один клик:** фиолетовый, синий, бирюзовый, зелёный, лайм, оранжевый, красный, розовый и&nbsp;чёрный (графит) — цвет мгновенно синхронизируется между&nbsp;боковой панелью, HUD, курсором, волной клика, рамкой подсветки и&nbsp;бирками Set-of-Mark.
 - **3&nbsp;стиля HUD-панели на&nbsp;выбор в&nbsp;настройках:**
   - **A&nbsp;· Островок сверху (`notch`)** — примагничен к&nbsp;верхней кромке окна с&nbsp;плавными «ушками» и&nbsp;сегментами прогресса.
   - **C&nbsp;· Микро-прибор снизу (`instrument`)** — моноширинный мини-дисплей с&nbsp;LED-шкалой из&nbsp;6&nbsp;делений и&nbsp;тактильными клавишами.
@@ -70,9 +76,11 @@
 
 ## English Summary
 
-**ClickGravity v2.0** is a zero-dependency, zero-debugger Manifest V3 browser bridge for MCP clients (Antigravity, Claude Desktop, Cursor, Codex). Forked from [AIFansX/Antigravity-Chrome](https://github.com/AIFansX/Antigravity-Chrome) under the MIT License, it adds:
+**ClickGravity v2.1** is a zero-dependency, zero-debugger Manifest V3 browser bridge for MCP clients (Antigravity, Claude Desktop, Cursor, Codex). Forked from [AIFansX/Antigravity-Chrome](https://github.com/AIFansX/Antigravity-Chrome) under the MIT License, it adds:
 
-- Smooth Neon Violet AI cursor, target highlight ring, and click ripple (isolated closed Shadow DOM).
+- Unified **Dynamic Notch / Obsidian Graphite** side panel matching the on-page HUD.
+- **4 selectable AI cursor shapes** (`classic`, `halo`, `ghost`, `reticle`) with smooth glide, target highlight ring, and click ripple.
+- **9 selectable accent palettes** (`violet`, `blue`, `teal`, `green`, `lime`, `orange`, `red`, `pink`, `graphite`) synced across Side Panel, HUD, cursor, ripple, and Set-of-Mark badges.
 - 3 selectable HUD panel styles in Side Panel settings: **A** Dynamic Notch (`notch`), **C** Instrument Strip (`instrument`), **D** Corner Telemetry Widget (`corner`).
 - Soft **Pause / Resume** takeover without disconnecting the MCP bridge, plus `Esc` emergency Kill Switch.
 - Workflow step progress indicators.

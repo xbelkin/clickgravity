@@ -36,6 +36,8 @@ const DEFAULT_SETTINGS = {
   permissionMode: "full", // "full" | "confirm" | "readonly"
   showHud: true,
   hudStyle: "notch", // "notch" (A) | "instrument" (C) | "corner" (D)
+  cursorStyle: "classic", // "classic" | "halo" | "ghost" | "reticle"
+  accentColor: "violet", // "violet" | "blue" | "teal" | "green" | "lime" | "orange" | "red" | "pink" | "graphite"
   autoTabGroup: true,
   maxAiTabs: 3, // 0 = unlimited, 1 | 2 | 3 | 5
   idleCloseMinutes: 0, // 0 = off, 5 | 15 | 30
@@ -112,6 +114,16 @@ function sanitizeSettingsPatch(raw = {}) {
   }
   if (["notch", "instrument", "corner"].includes(raw.hudStyle)) {
     clean.hudStyle = raw.hudStyle;
+  }
+  if (["classic", "halo", "ghost", "reticle"].includes(raw.cursorStyle)) {
+    clean.cursorStyle = raw.cursorStyle;
+  }
+  if (
+    ["violet", "blue", "teal", "green", "lime", "orange", "red", "pink", "graphite"].includes(
+      raw.accentColor
+    )
+  ) {
+    clean.accentColor = raw.accentColor;
   }
   if (raw.autoTabGroup !== undefined) {
     clean.autoTabGroup = Boolean(raw.autoTabGroup);
@@ -744,6 +756,8 @@ async function maybeShowHud(tabId, settings, zhText, enText, ruText, extra = {})
         action,
         lang,
         hudStyle: settings.hudStyle || "notch",
+        cursorStyle: settings.cursorStyle || "classic",
+        accentColor: settings.accentColor || "violet",
         paused: Boolean(extra.paused),
         progress: extra.progress || null,
       },
@@ -766,7 +780,35 @@ async function syncHudPauseStateOnActiveTabs(paused) {
               action: paused ? "" : lang === "ru" ? "Управление возвращено AI" : lang === "en" ? "AI resumed" : "已恢复 AI",
               lang,
               hudStyle: settings.hudStyle || "notch",
+              cursorStyle: settings.cursorStyle || "classic",
+              accentColor: settings.accentColor || "violet",
               paused: Boolean(paused),
+            },
+          ]).catch(() => {})
+        )
+    );
+  } catch {}
+}
+
+async function previewHudOnActiveTabs(settings) {
+  if (!settings?.showHud) return;
+  const lang = resolveUiLang(settings);
+  const label =
+    lang === "ru" ? "Стиль обновлён" : lang === "en" ? "Style updated" : "样式已更新";
+  try {
+    const tabs = await chrome.tabs.query({ active: true });
+    await Promise.all(
+      tabs
+        .filter((t) => t.id && isAllowedHttpUrl(t.url))
+        .map((t) =>
+          runInTab(t.id, injectedShowHud, [
+            {
+              action: label,
+              lang,
+              hudStyle: settings.hudStyle || "notch",
+              cursorStyle: settings.cursorStyle || "classic",
+              accentColor: settings.accentColor || "violet",
+              paused: false,
             },
           ]).catch(() => {})
         )
@@ -826,6 +868,8 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
       aiTabCount: aiTabStats.closeableCount,
       paused: Boolean(state.paused),
       hudStyle: settings.hudStyle || "notch",
+      cursorStyle: settings.cursorStyle || "classic",
+      accentColor: settings.accentColor || "violet",
       killSwitchActive: state.killSwitchActive,
       denylistCount: settings.denylist.length,
       activeTab: tab ? { tabId: tab.id, title: tab.title, url: tab.url } : null,
@@ -1127,7 +1171,9 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     if (args.annotate === true) {
       try {
         await runInTab(tab.id, injectedSnapshot, [{ includeViewportOnly: true, compact: true }]);
-        const somRes = await runInTab(tab.id, injectedSetOfMarkShow, []);
+        const somRes = await runInTab(tab.id, injectedSetOfMarkShow, [
+          { accentColor: settings.accentColor || "violet" },
+        ]);
         annotatedCount = Number(somRes?.count ?? 0);
         await new Promise((r) => setTimeout(r, 70));
         dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
@@ -1542,6 +1588,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         if (message.payload?.auditRetentionHours !== undefined) {
           await pruneStoredAuditLogs(next.auditRetentionHours);
           await broadcastState();
+        }
+        if (
+          message.payload?.hudStyle !== undefined ||
+          message.payload?.cursorStyle !== undefined ||
+          message.payload?.accentColor !== undefined
+        ) {
+          const live = await getRuntimeState();
+          if (live.connected && !live.killSwitchActive && !live.paused) {
+            await previewHudOnActiveTabs(next);
+          }
         }
         sendResponse({ ok: true, settings: publicSettingsView(next) });
         return;

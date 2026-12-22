@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "ClickGravity",
   "short_name": "ClickGravity",
-  "version": "2.0.0",
-  "description": "ClickGravity v2.0 — Zero-dependency, zero-debugger MCP browser controller with AI cursor, 3 HUD styles, Set-of-Mark, soft pause, iframe & custom control support, and RU/EN/ZH UI.",
+  "version": "2.1.0",
+  "description": "ClickGravity v2.1 — Zero-dependency, zero-debugger MCP browser controller with Dynamic Notch UI, 4 AI cursors, 9 neon palettes, 3 HUD styles, Set-of-Mark, soft pause, iframe & custom control support, and RU/EN/ZH UI.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",

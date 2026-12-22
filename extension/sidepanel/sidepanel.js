@@ -79,6 +79,21 @@ const I18N = {
     hudNotch: "A · 顶部灵动岛",
     hudInstrument: "C · 底部仪表条",
     hudCorner: "D · 右下角卡片",
+    cursorStyle: "光标样式",
+    curClassic: "箭头 + AI",
+    curHalo: "光晕白箭",
+    curGhost: "透明描边",
+    curReticle: "战术准星",
+    accentColor: "主题色",
+    col_violet: "霓虹紫",
+    col_blue: "电光蓝",
+    col_teal: "青碧绿",
+    col_green: "翡翠绿",
+    col_lime: "青柠绿",
+    col_orange: "琥珀橙",
+    col_red: "霓虹红",
+    col_pink: "赛博粉",
+    col_graphite: "曜石黑",
     paymentGuard: "拦截网银与收银台操作",
     denylist: "域名访问规则（每行一个）",
     domainModeDeny: "黑名单 · 禁止",
@@ -173,6 +188,21 @@ const I18N = {
     hudNotch: "A · Top dynamic notch",
     hudInstrument: "C · Bottom instrument strip",
     hudCorner: "D · Corner widget",
+    cursorStyle: "Cursor shape",
+    curClassic: "Arrow + AI",
+    curHalo: "Halo white",
+    curGhost: "Outline",
+    curReticle: "Reticle",
+    accentColor: "Accent color",
+    col_violet: "Violet",
+    col_blue: "Blue",
+    col_teal: "Teal",
+    col_green: "Green",
+    col_lime: "Lime",
+    col_orange: "Orange",
+    col_red: "Red",
+    col_pink: "Pink",
+    col_graphite: "Graphite",
     paymentGuard: "Block banking and checkout actions",
     denylist: "Domain rules (one per line)",
     domainModeDeny: "Denylist · Block",
@@ -267,6 +297,21 @@ const I18N = {
     hudNotch: "A · Островок сверху",
     hudInstrument: "C · Микро-прибор снизу",
     hudCorner: "D · Угловой виджет",
+    cursorStyle: "Форма курсора",
+    curClassic: "Стрелка + AI",
+    curHalo: "С нимбом",
+    curGhost: "Контурная",
+    curReticle: "Прицел",
+    accentColor: "Цвет акцента",
+    col_violet: "Фиолетовый",
+    col_blue: "Синий",
+    col_teal: "Бирюзовый",
+    col_green: "Зелёный",
+    col_lime: "Лайм",
+    col_orange: "Оранжевый",
+    col_red: "Красный",
+    col_pink: "Розовый",
+    col_graphite: "Чёрный (графит)",
     paymentGuard: "Блокировать банки и страницы оплаты",
     denylist: "Правила доменов (по одному на строку)",
     domainModeDeny: "Чёрный список · Блок",
@@ -354,6 +399,15 @@ const els = {
   lblHud: document.getElementById("lbl-hud"),
   lblHudStyle: document.getElementById("lbl-hud-style"),
   selectHudStyle: document.getElementById("select-hud-style"),
+  lblCursorStyle: document.getElementById("lbl-cursor-style"),
+  cursorPicker: document.getElementById("cursor-picker"),
+  lblCurClassic: document.getElementById("lbl-cur-classic"),
+  lblCurHalo: document.getElementById("lbl-cur-halo"),
+  lblCurGhost: document.getElementById("lbl-cur-ghost"),
+  lblCurReticle: document.getElementById("lbl-cur-reticle"),
+  lblAccentColor: document.getElementById("lbl-accent-color"),
+  lblAccentName: document.getElementById("lbl-accent-name"),
+  colorPicker: document.getElementById("color-picker"),
   lblPaymentGuard: document.getElementById("lbl-payment-guard"),
   lblDenylist: document.getElementById("lbl-denylist"),
   selectDomainMode: document.getElementById("select-domain-mode"),
@@ -373,13 +427,63 @@ const els = {
   footerText: document.getElementById("footer-text"),
 };
 
+const PALETTES = {
+  violet:   { p1: "#8b5cf6", p2: "#34d399", ring: "#8b5cf6", text: "#ffffff" },
+  blue:     { p1: "#3b82f6", p2: "#60a5fa", ring: "#3b82f6", text: "#ffffff" },
+  teal:     { p1: "#14b8a6", p2: "#2dd4bf", ring: "#14b8a6", text: "#042522" },
+  green:    { p1: "#22c55e", p2: "#86efac", ring: "#22c55e", text: "#052e16" },
+  lime:     { p1: "#84cc16", p2: "#bef264", ring: "#84cc16", text: "#1a2e05" },
+  orange:   { p1: "#f97316", p2: "#fb923c", ring: "#f97316", text: "#2a1203" },
+  red:      { p1: "#ef4444", p2: "#fb7185", ring: "#ef4444", text: "#ffffff" },
+  pink:     { p1: "#ec4899", p2: "#f472b6", ring: "#ec4899", text: "#ffffff" },
+  graphite: { p1: "#27272a", p2: "#a1a1aa", ring: "#cbd5e1", text: "#ffffff" },
+};
+
 let currentApprovalId = null;
 let latestLogs = [];
 let latestStatePayload = null;
 let initializedForm = false;
 let wasConnected = false;
 let dismissedQuickstart = false;
+let activeCursorStyle = "classic";
+let activeAccentColor = "violet";
 const LANG_ORDER = ["ru", "en", "zh"];
+
+function applyAccentTheme(colorId) {
+  const id = Object.prototype.hasOwnProperty.call(PALETTES, colorId) ? colorId : "violet";
+  activeAccentColor = id;
+  const p = PALETTES[id];
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty("--accent", p.p1);
+  rootStyle.setProperty("--accent-2", p.p2);
+  rootStyle.setProperty("--ring-accent", p.ring);
+  rootStyle.setProperty("--accent-text", p.text);
+  if (els.lblAccentName) {
+    els.lblAccentName.textContent = t(`col_${id}`);
+  }
+  if (els.colorPicker) {
+    for (const btn of els.colorPicker.querySelectorAll(".color-swatch")) {
+      const on = btn.dataset.color === id;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", String(on));
+      const label = t(`col_${btn.dataset.color}`);
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    }
+  }
+}
+
+function applyCursorSelection(cursorId) {
+  const id = ["classic", "halo", "ghost", "reticle"].includes(cursorId) ? cursorId : "classic";
+  activeCursorStyle = id;
+  if (els.cursorPicker) {
+    for (const btn of els.cursorPicker.querySelectorAll(".cursor-opt")) {
+      const on = btn.dataset.cursor === id;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+  }
+}
 
 function detectDefaultLang() {
   const nav = (navigator.language || "").toLowerCase();
@@ -494,6 +598,13 @@ function applyLanguage() {
   els.selectHudStyle.options[0].textContent = t("hudNotch");
   els.selectHudStyle.options[1].textContent = t("hudInstrument");
   els.selectHudStyle.options[2].textContent = t("hudCorner");
+  els.lblCursorStyle.textContent = t("cursorStyle");
+  els.lblCurClassic.textContent = t("curClassic");
+  els.lblCurHalo.textContent = t("curHalo");
+  els.lblCurGhost.textContent = t("curGhost");
+  els.lblCurReticle.textContent = t("curReticle");
+  els.lblAccentColor.textContent = t("accentColor");
+  applyAccentTheme(activeAccentColor);
   els.lblPaymentGuard.textContent = t("paymentGuard");
   els.lblDenylist.textContent = t("denylist");
   els.selectDomainMode.options[0].textContent = t("domainModeDeny");
@@ -624,6 +735,8 @@ function renderState(payload) {
       settings.hudStyle === "instrument" || settings.hudStyle === "corner"
         ? settings.hudStyle
         : "notch";
+    applyCursorSelection(settings.cursorStyle || "classic");
+    applyAccentTheme(settings.accentColor || "violet");
     els.chkPaymentGuard.checked = settings.protectPaymentPages !== false;
     els.selectDomainMode.value = settings.domainPolicyMode === "allowlist" ? "allowlist" : "denylist";
     updateDomainPlaceholder();
@@ -742,6 +855,28 @@ els.selectHudStyle.addEventListener("change", async () => {
   const res = await sendBg({
     type: "SAVE_SETTINGS",
     payload: { hudStyle: els.selectHudStyle.value },
+  });
+  if (res?.ok) flashPolicySaved();
+});
+
+els.cursorPicker.addEventListener("click", async (ev) => {
+  const btn = ev.target.closest(".cursor-opt");
+  if (!btn?.dataset?.cursor) return;
+  applyCursorSelection(btn.dataset.cursor);
+  const res = await sendBg({
+    type: "SAVE_SETTINGS",
+    payload: { cursorStyle: activeCursorStyle },
+  });
+  if (res?.ok) flashPolicySaved();
+});
+
+els.colorPicker.addEventListener("click", async (ev) => {
+  const btn = ev.target.closest(".color-swatch");
+  if (!btn?.dataset?.color) return;
+  applyAccentTheme(btn.dataset.color);
+  const res = await sendBg({
+    type: "SAVE_SETTINGS",
+    payload: { accentColor: activeAccentColor },
   });
   if (res?.ok) flashPolicySaved();
 });
@@ -888,6 +1023,8 @@ els.btnSavePolicy.addEventListener("click", async () => {
       backgroundTabs: els.chkBgTabs.checked,
       showHud: els.chkHud.checked,
       hudStyle: els.selectHudStyle.value,
+      cursorStyle: activeCursorStyle,
+      accentColor: activeAccentColor,
       protectPaymentPages: els.chkPaymentGuard.checked,
       domainPolicyMode: els.selectDomainMode.value,
       denylist,

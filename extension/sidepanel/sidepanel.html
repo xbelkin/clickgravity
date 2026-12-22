@@ -9,23 +9,23 @@
 </head>
 <body>
   <div class="app">
-    <header id="app-header" class="header">
+    <header id="app-header" class="header notch-header">
       <div class="masthead">
-        <svg class="mast-orbits" aria-hidden="true" viewBox="0 0 180 100" focusable="false">
-          <g transform="rotate(-32 104 50)" fill="none" stroke="currentColor">
-            <ellipse cx="100" cy="40" rx="72" ry="21"/><ellipse cx="100" cy="45" rx="72" ry="21"/>
-            <ellipse cx="100" cy="50" rx="72" ry="21"/><ellipse cx="100" cy="55" rx="72" ry="21"/>
-            <ellipse cx="100" cy="60" rx="72" ry="21"/><ellipse cx="100" cy="65" rx="72" ry="21"/>
-          </g>
-        </svg>
         <div class="brand-row">
-          <img src="../icons/icon-48.png" width="28" height="28" alt="">
+          <div class="notch-brand-left">
+            <img src="../icons/icon-48.png" width="24" height="24" alt="" class="brand-icon">
+            <div class="brand-titles">
+              <div class="brand-line">
+                <h1>ClickGravity</h1>
+                <span class="ver-pill">v2.1</span>
+              </div>
+              <p id="brand-sub">ClickGravity · мост браузера</p>
+            </div>
+          </div>
           <button id="btn-lang" type="button" class="lang-btn" title="Switch language" aria-label="Switch language">
             <span lang="ru">RU</span><span lang="en">EN</span><span lang="zh-CN">中文</span>
           </button>
         </div>
-        <h1>ClickGravity</h1>
-        <p id="brand-sub">Мост браузера для Antigravity</p>
       </div>
       <div class="session-bar">
         <span id="status-pill" class="status-pill status-offline" role="status" aria-live="polite">
@@ -196,6 +196,66 @@
           <option value="corner">D · Угловой виджет</option>
         </select>
       </label>
+
+      <div class="visual-picker-group">
+        <div class="picker-head">
+          <span id="lbl-cursor-style">Форма курсора</span>
+        </div>
+        <div id="cursor-picker" class="cursor-grid-4" role="radiogroup" aria-label="Форма курсора">
+          <button type="button" class="cursor-opt is-active" data-cursor="classic" aria-pressed="true">
+            <span class="cursor-ico">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.2 3.2L19.6 10.7L12.7 12.9L9.8 19.8L4.2 3.2Z" fill="var(--accent)" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+              </svg>
+              <span class="mini-ai-tag">AI</span>
+            </span>
+            <span id="lbl-cur-classic" class="cursor-opt-lbl">Стрелка + AI</span>
+          </button>
+          <button type="button" class="cursor-opt" data-cursor="halo" aria-pressed="false">
+            <span class="cursor-ico ico-halo">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.2 3.2L19.6 10.7L12.7 12.9L9.8 19.8L4.2 3.2Z" fill="#ffffff" stroke="var(--ring-accent)" stroke-width="1.9" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span id="lbl-cur-halo" class="cursor-opt-lbl">С нимбом</span>
+          </button>
+          <button type="button" class="cursor-opt" data-cursor="ghost" aria-pressed="false">
+            <span class="cursor-ico ico-ghost">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.2 3.2L19.6 10.7L12.7 12.9L9.8 19.8L4.2 3.2Z" fill="transparent" stroke="var(--ring-accent)" stroke-width="2.1" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span id="lbl-cur-ghost" class="cursor-opt-lbl">Контурная</span>
+          </button>
+          <button type="button" class="cursor-opt" data-cursor="reticle" aria-pressed="false">
+            <span class="cursor-ico ico-reticle">
+              <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path d="M5 11V6h5M22 6h5v5M27 21v5h-5M10 26H5v-5" stroke="var(--ring-accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="16" cy="16" r="2.8" fill="var(--accent-2)"/>
+              </svg>
+            </span>
+            <span id="lbl-cur-reticle" class="cursor-opt-lbl">Прицел</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="visual-picker-group">
+        <div class="picker-head">
+          <span id="lbl-accent-color">Цвет акцента</span>
+          <span id="lbl-accent-name" class="picker-current">Фиолетовый</span>
+        </div>
+        <div id="color-picker" class="color-swatches" role="radiogroup" aria-label="Цвет акцента">
+          <button type="button" class="color-swatch is-active" data-color="violet" title="Фиолетовый" aria-label="Фиолетовый" aria-pressed="true"></button>
+          <button type="button" class="color-swatch" data-color="blue" title="Синий" aria-label="Синий" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="teal" title="Бирюзовый" aria-label="Бирюзовый" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="green" title="Зелёный" aria-label="Зелёный" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="lime" title="Лайм" aria-label="Лайм" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="orange" title="Оранжевый" aria-label="Оранжевый" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="red" title="Красный" aria-label="Красный" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="pink" title="Розовый" aria-label="Розовый" aria-pressed="false"></button>
+          <button type="button" class="color-swatch" data-color="graphite" title="Чёрный (графит)" aria-label="Чёрный (графит)" aria-pressed="false"></button>
+        </div>
+      </div>
 
       <label class="toggle-row">
         <span id="lbl-payment-guard">拦截网银与收银台操作</span>

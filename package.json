@@ -1,7 +1,7 @@
 {
   "name": "antigravity-chrome",
-  "version": "2.0.0",
-  "description": "ClickGravity v2.0 (fork of Antigravity-Chrome) — Zero-dependency, zero-debugger local MCP server & Manifest V3 browser extension with AI cursor, 3 selectable HUD styles (Notch/Instrument/Corner), Set-of-Mark annotations, soft Pause/Resume, same-origin iframe & custom control support, and RU/EN/ZH UI.",
+  "version": "2.1.0",
+  "description": "ClickGravity v2.1 (fork of Antigravity-Chrome) — Zero-dependency, zero-debugger local MCP server & Manifest V3 browser extension with Dynamic Notch UI, 4 AI cursor shapes, 9 neon palettes, 3 selectable HUD styles (Notch/Instrument/Corner), Set-of-Mark annotations, soft Pause/Resume, same-origin iframe & custom control support, and RU/EN/ZH UI.",
   "license": "MIT",
   "type": "module",
   "author": "Aleksei Belkin (forked from AIFansX / Net.Coffee)",

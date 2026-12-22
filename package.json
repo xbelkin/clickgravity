@@ -1,7 +1,7 @@
 {
   "name": "antigravity-chrome",
   "version": "2.2.1",
-  "description": "ClickGravity v2.2.1 (fork of Antigravity-Chrome) — Zero-dependency, zero-debugger local MCP server & Manifest V3 extension for Chrome, Opera, Brave, Edge & Firefox with Dynamic Notch UI, CG Monogram logo, 4 AI cursors, 13 neon palettes (incl. Opera GX), 3 HUD styles, Set-of-Mark annotations, soft Pause/Resume, and RU/EN/ZH UI.",
+  "description": "ClickGravity v2.2.1 (fork of Antigravity-Chrome) — Zero-dependency, zero-debugger local MCP server & Manifest V3 extension for Chrome, Opera, Brave, Edge & Firefox with Dynamic Notch UI, CG Monogram logo, 4 AI cursors, 12 neon palettes (incl. 4 Opera GX neons), 3 HUD styles, Set-of-Mark annotations, soft Pause/Resume, and RU/EN/ZH UI.",
   "license": "MIT",
   "type": "module",
   "author": "Aleksei Belkin (forked from AIFansX / Net.Coffee)",
@@ -30,16 +30,25 @@
     "verify": "npm test"
   },
   "keywords": [
-    "antigravity",
-    "chrome-extension",
+    "clickgravity",
     "mcp",
+    "mcp-server",
     "model-context-protocol",
-    "manifest-v3",
-    "net-coffee",
-    "gemini",
-    "codex",
     "browser-automation",
-    "security-first",
-    "zero-dependency"
+    "chrome-extension",
+    "firefox-extension",
+    "opera",
+    "brave",
+    "edge",
+    "antigravity",
+    "claude-desktop",
+    "cursor",
+    "codex",
+    "gemini",
+    "agent-skills",
+    "set-of-mark",
+    "manifest-v3",
+    "zero-dependency",
+    "security-first"
   ]
 }

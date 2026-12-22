@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="585" viewBox="0 0 1200 585" role="img" aria-labelledby="title desc" font-family="Inter, Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="title">六步工作流的 Token 吞吐量</title>
+  <desc id="desc">传统逐步调用约 145k tokens，单步紧凑模式约 95k，优化版单轮工作流约 16k，比传统方案节省约 89%。基于仓库脚本的估算。</desc>
+  <defs>
+    <linearGradient id="bar" x2="1" y2="0"><stop offset="0" stop-color="#4942b9"/><stop offset="1" stop-color="#8074dc"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="1198" height="583" rx="18" fill="#f8f8fb" stroke="#d8dbe5"/>
+  <rect x="47" y="40" width="28" height="4" rx="2" fill="#5349c9" />
+  <text x="88" y="47" font-size="14" fill="#556178" font-family="Consolas, Menlo, monospace" letter-spacing="1.7">NET.COFFEE   /   PERFORMANCE</text>
+  <text x="46" y="111" font-size="42" fill="#171c2b" font-weight="650" letter-spacing="-1.1">六步工作流的 Token 用量</text>
+  <text x="48" y="148" font-size="17" fill="#556178" >80 个交互元素  ·  15,000 tokens 初始上下文  ·  累计吞吐量估算</text>
+  <text x="1149" y="96" font-size="70" fill="#5349c9" text-anchor="end" font-family="Georgia, serif" font-style="italic" letter-spacing="-3">~89%</text>
+  <text x="1149" y="132" font-size="16" fill="#5349c9" text-anchor="end" font-weight="650">↓ 相对传统逐步调用节省</text>
+  <path d="M48 173 L1152 173" stroke="#cdd1dc" fill="none" />
+  <text x="48" y="207" font-size="14" fill="#556178" font-weight="650">调用方式</text>
+  <text x="1152" y="207" font-size="14" fill="#556178" text-anchor="end" font-weight="650">累计 tokens</text>
+  <path d="M416 221 L416 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="416" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">0</text>
+  <path d="M618.5 221 L618.5 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="618.5" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">50k</text>
+  <path d="M821 221 L821 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="821" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">100k</text>
+  <path d="M1023.5 221 L1023.5 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="1023.5" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">150k</text>
+  <text x="48" y="246" font-size="17" fill="#171c2b" font-weight="650">传统截图 / Playwright / CDP 逐步调用</text>
+  <rect x="416" y="233" width="587.25" height="15" rx="3" fill="#7a869f" />
+  <text x="1152" y="248" font-size="24" fill="#171c2b" text-anchor="end" font-family="Consolas, Menlo, monospace" font-weight="bold">~145k</text>
+  <text x="48" y="306" font-size="17" fill="#171c2b" font-weight="650">单步紧凑模式</text>
+  <rect x="416" y="293" width="384.75" height="15" rx="3" fill="#a59fd4" />
+  <text x="1152" y="308" font-size="24" fill="#171c2b" text-anchor="end" font-family="Consolas, Menlo, monospace" font-weight="bold">~95k</text>
+  <text x="48" y="366" font-size="17" fill="#5349c9" font-weight="650">Antigravity-Chrome（Net.Coffee 优化版）</text>
+  <rect x="416" y="353" width="64.8" height="15" rx="3" fill="url(#bar)" />
+  <text x="1152" y="368" font-size="24" fill="#5349c9" text-anchor="end" font-family="Consolas, Menlo, monospace" font-weight="bold">~16k</text>
+  <path d="M48 394 L1152 394" stroke="#cdd1dc" fill="none" />
+  <text x="48" y="449" font-size="27" fill="#171c2b" font-weight="650">-81% ~ -93%</text>
+  <text x="48" y="480" font-size="16" fill="#556178" >单次快照体积</text>
+  <text x="438" y="449" font-size="27" fill="#171c2b" font-weight="650">6 轮 → 1 轮 (-83%)</text>
+  <text x="438" y="480" font-size="16" fill="#556178" >完成同一工作流的对话轮数</text>
+  <text x="837" y="449" font-size="27" fill="#171c2b" font-weight="650">0 调试条 · 0 残留</text>
+  <text x="837" y="480" font-size="16" fill="#556178" >静默批读后的临时标签</text>
+  <path d="M401 422 L401 489" stroke="#d3d6e2" fill="none" />
+  <path d="M800 422 L800 489" stroke="#d3d6e2" fill="none" />
+  <path d="M48 520 L1152 520" stroke="#cdd1dc" fill="none" />
+  <text x="48" y="557" font-size="16" fill="#556178" >适用客户端   Antigravity · Codex · Claude Desktop · Cursor</text>
+  <text x="1152" y="557" font-size="16" fill="#5349c9" text-anchor="end" font-family="Consolas, Menlo, monospace">node scripts/bench-tokens.mjs</text>
+</svg>

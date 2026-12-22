@@ -1,0 +1,44 @@
+{
+  "name": "antigravity-chrome",
+  "version": "1.3.1",
+  "description": "Antigravity-Chrome (反重力 Net.Coffee 优化版) — Zero-dependency, zero-debugger local MCP server & Manifest V3 Chrome extension with token-saving workflows, Antigravity Tab Group & AI tab cap, background mode, domain allowlist/denylist, payment guardrails, and instant Esc/Kill-Switch abort.",
+  "license": "MIT",
+  "type": "module",
+  "author": "AIFansX (Net.Coffee)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AIFansX/Antigravity-Chrome.git"
+  },
+  "homepage": "https://github.com/AIFansX/Antigravity-Chrome#readme",
+  "bugs": {
+    "url": "https://github.com/AIFansX/Antigravity-Chrome/issues"
+  },
+  "bin": {
+    "antigravity-chrome": "./server/index.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "token": "node server/index.mjs --print-token",
+    "token:rotate": "node server/index.mjs --rotate-token",
+    "test": "node --test tests/security-and-protocol.test.mjs",
+    "bench": "node scripts/bench-tokens.mjs",
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "verify": "npm test"
+  },
+  "keywords": [
+    "antigravity",
+    "chrome-extension",
+    "mcp",
+    "model-context-protocol",
+    "manifest-v3",
+    "net-coffee",
+    "gemini",
+    "codex",
+    "browser-automation",
+    "security-first",
+    "zero-dependency"
+  ]
+}

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="585" viewBox="0 0 1200 585" role="img" aria-labelledby="title desc" font-family="Inter, Segoe UI, -apple-system, sans-serif">
+  <title id="title">Six-Step Workflow Token Throughput</title>
+  <desc id="desc">Traditional step-by-step automation uses ~145k tokens, single-step compact mode ~95k, and Antigravity-Chrome (Net.Coffee Edition) single-turn workflow ~16k—saving ~89%.</desc>
+  <defs>
+    <linearGradient id="bar" x2="1" y2="0"><stop offset="0" stop-color="#4942b9"/><stop offset="1" stop-color="#8074dc"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="1198" height="583" rx="18" fill="#f8f8fb" stroke="#d8dbe5"/>
+  <rect x="47" y="40" width="28" height="4" rx="2" fill="#5349c9" />
+  <text x="88" y="47" font-size="14" fill="#556178" font-family="Consolas, Menlo, monospace" letter-spacing="1.7">NET.COFFEE   /   PERFORMANCE</text>
+  <text x="46" y="111" font-size="40" fill="#171c2b" font-weight="650" letter-spacing="-1.1">6-Step Workflow Token Usage</text>
+  <text x="48" y="148" font-size="16.5" fill="#556178">80 interactive elements  ·  15,000-token base history  ·  cumulative throughput estimate</text>
+  <text x="1149" y="96" font-size="70" fill="#5349c9" text-anchor="end" font-family="Georgia, serif" font-style="italic" letter-spacing="-3">~89%</text>
+  <text x="1149" y="132" font-size="15.5" fill="#5349c9" text-anchor="end" font-weight="650">↓ saved vs. step-by-step calls</text>
+  <path d="M48 173 L1152 173" stroke="#cdd1dc" fill="none" />
+  <text x="48" y="207" font-size="14" fill="#556178" font-weight="650">Execution Mode</text>
+  <text x="1152" y="207" font-size="14" fill="#556178" text-anchor="end" font-weight="650">Total tokens</text>
+  <path d="M430 221 L430 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="430" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">0</text>
+  <path d="M628 221 L628 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="628" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">50k</text>
+  <path d="M826 221 L826 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="826" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">100k</text>
+  <path d="M1024 221 L1024 372" stroke="#d9dce6" fill="none" stroke-dasharray="2 4"/>
+  <text x="1024" y="205" font-size="13" fill="#556178" text-anchor="middle" font-family="Consolas, Menlo, monospace">150k</text>
+  <text x="48" y="246" font-size="16" fill="#171c2b" font-weight="650">Screenshot / Playwright / CDP (6 turns)</text>
+  <rect x="430" y="233" width="574.2" height="15" rx="3" fill="#7a869f" />
+  <text x="1152" y="248" font-size="24" fill="#171c2b" text-anchor="end" font-family="Consolas, Menlo, monospace" font-weight="bold">~145k</text>
+  <text x="48" y="306" font-size="16" fill="#171c2b" font-weight="650">Single-step compact mode (6 turns)</text>
+  <rect x="430" y="293" width="376.2" height="15" rx="3" fill="#a59fd4" />
+  <text x="1152" y="308" font-size="24" fill="#171c2b" text-anchor="end" font-family="Consolas, Menlo, monospace" font-weight="bold">~95k</text>
+  <text x="48" y="366" font-size="16" fill="#5349c9" font-weight="650">Antigravity-Chrome (Net.Coffee Edition)</text>
+  <rect x="430" y="353" width="63.4" height="15" rx="3" fill="url(#bar)" />
+  <text x="1152" y="368" font-size="24" fill="#5349c9" text-anchor="end" font-family="Consolas, Menlo, monospace" font-weight="bold">~16k</text>
+  <path d="M48 394 L1152 394" stroke="#cdd1dc" fill="none" />
+  <text x="48" y="449" font-size="27" fill="#171c2b" font-weight="650">-81% ~ -93%</text>
+  <text x="48" y="480" font-size="15.5" fill="#556178">Single snapshot payload size</text>
+  <text x="438" y="449" font-size="27" fill="#171c2b" font-weight="650">6 → 1 turn (-83%)</text>
+  <text x="438" y="480" font-size="15.5" fill="#556178">Round-trips for the same workflow</text>
+  <text x="837" y="449" font-size="27" fill="#171c2b" font-weight="650">0 debug bar · 0 tabs</text>
+  <text x="837" y="480" font-size="15.5" fill="#556178">No debugger banner, auto-closed tabs</text>
+  <path d="M401 422 L401 489" stroke="#d3d6e2" fill="none" />
+  <path d="M800 422 L800 489" stroke="#d3d6e2" fill="none" />
+  <path d="M48 520 L1152 520" stroke="#cdd1dc" fill="none" />
+  <text x="48" y="557" font-size="15.5" fill="#556178">Works with   Antigravity · Codex · Claude Desktop · Cursor</text>
+  <text x="1152" y="557" font-size="16" fill="#5349c9" text-anchor="end" font-family="Consolas, Menlo, monospace">node scripts/bench-tokens.mjs</text>
+</svg>

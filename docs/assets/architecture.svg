@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="606" viewBox="0 0 1200 606" role="img" aria-labelledby="title desc" font-family="Inter, Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="title">安全架构 · 从 MCP 到受控标签页</title>
+  <desc id="desc">四层本机调用链：MCP Host 经 stdio 连接本机服务器，由 127.0.0.1 WebSocket 桥接到 MV3 Service Worker。通过权限和支付、域名护栏后，才对受控 Chrome 标签执行操作。</desc>
+  <defs>
+    <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#b5bad9" opacity=".23"/></pattern>
+    <linearGradient id="slate" x2="1" y2="1"><stop offset="0" stop-color="#434461"/><stop offset="0.46" stop-color="#292d47"/><stop offset="1" stop-color="#181f2f"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1200" height="606" rx="18" fill="#0e131e" />
+  <rect x="49" y="144" width="285" height="407" rx="0" fill="url(#dots)" />
+  <rect x="48" y="39" width="28" height="4" rx="2" fill="#adaaee" />
+  <text x="89" y="46" font-size="14" fill="#bcc3d6" font-family="Consolas, Menlo, monospace" letter-spacing="1.7">NET.COFFEE   /   ARCHITECTURE</text>
+  <text x="47" y="108" font-size="40" fill="#f5f5fc" font-weight="650">从 MCP 到受控标签页</text>
+  <text x="1150" y="103" font-size="18" fill="#bac1d5" text-anchor="end">本机协议与安全边界</text>
+  <path d="M48 135 L1152 135" stroke="#353b4c" fill="none" />
+  <path d="M191 190 L191 506" stroke="#767595" fill="none" stroke-dasharray="3 4"/>
+  <g transform="translate(191 195)"><path d="M-112 -1l112 -39 112 39v7l-112 39-112-39z" fill="#252a40" stroke="#a4a9db" stroke-opacity=".62"/><path d="M-112 -1l112 -39 112 39-112 40z" fill="url(#slate)" stroke="#a4a9db" stroke-opacity=".86"/><path d="M-88 -1l88 -30 88 30-88 30z" fill="none" stroke="#a4a9db" stroke-opacity=".31"/><path transform="matrix(1.55 -.32 .79 .78 0 0)" d="M-17 -8l8 8-8 8m15 0h16" fill="none" stroke="#a4a9db" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M308 195 L341 195" stroke="#545970" fill="none" />
+  <circle cx="341" cy="195" r="2" fill="#a4a9db" />
+  <text x="361" y="198" font-size="15" fill="#a4a9db" font-family="Consolas, Menlo, monospace">01</text>
+  <text x="408" y="191" font-size="25" fill="#f5f5fc" font-weight="650">MCP Host</text>
+  <text x="408" y="218" font-size="16" fill="#b0bad1" >Antigravity · Codex · Claude Desktop · Cursor</text>
+  <text x="817" y="190" font-size="17" fill="#a4a9db" font-family="Consolas, Menlo, monospace">stdio</text>
+  <text x="817" y="218" font-size="15" fill="#c5ccdb" >JSON-RPC 2.0  /  22 个结构化工具</text>
+  <path d="M360 246 L1152 246" stroke="#34394a" fill="none" />
+  <path d="M186 248l5 5 5-5" fill="none" stroke="#aeb3cc"/>
+  <g transform="translate(191 296)"><path d="M-112 -1l112 -39 112 39v7l-112 39-112-39z" fill="#252a40" stroke="#a4a5ff" stroke-opacity=".62"/><path d="M-112 -1l112 -39 112 39-112 40z" fill="url(#slate)" stroke="#a4a5ff" stroke-opacity=".86"/><path d="M-88 -1l88 -30 88 30-88 30z" fill="none" stroke="#a4a5ff" stroke-opacity=".31"/><path transform="matrix(1.55 -.32 .79 .78 0 0)" d="M-16 1h32m-26-6v12m20-12v12" fill="none" stroke="#a4a5ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M308 296 L341 296" stroke="#545970" fill="none" />
+  <circle cx="341" cy="296" r="2" fill="#a4a5ff" />
+  <text x="361" y="299" font-size="15" fill="#a4a5ff" font-family="Consolas, Menlo, monospace">02</text>
+  <text x="408" y="292" font-size="25" fill="#f5f5fc" font-weight="650">Hardened WS Bridge</text>
+  <text x="408" y="319" font-size="16" fill="#b0bad1" >127.0.0.1  /  仅监听本机回环</text>
+  <text x="817" y="291" font-size="17" fill="#a4a5ff" font-family="Consolas, Menlo, monospace">WebSocket</text>
+  <text x="817" y="319" font-size="15" fill="#c5ccdb" >校验 Host 与扩展 Origin，首帧验证配对密钥</text>
+  <path d="M360 347 L1152 347" stroke="#34394a" fill="none" />
+  <path d="M186 349l5 5 5-5" fill="none" stroke="#aeb3cc"/>
+  <g transform="translate(191 397)"><path d="M-112 -1l112 -39 112 39v7l-112 39-112-39z" fill="#252a40" stroke="#91ddd0" stroke-opacity=".62"/><path d="M-112 -1l112 -39 112 39-112 40z" fill="url(#slate)" stroke="#91ddd0" stroke-opacity=".86"/><path d="M-88 -1l88 -30 88 30-88 30z" fill="none" stroke="#91ddd0" stroke-opacity=".31"/><path transform="matrix(1.55 -.32 .79 .78 0 0)" d="M0 -14l13 5v8c0 9-8 14-13 16-5-2-13-7-13-16v-8z M-5 0l4 4 8-9" fill="none" stroke="#91ddd0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M308 397 L341 397" stroke="#545970" fill="none" />
+  <circle cx="341" cy="397" r="2" fill="#91ddd0" />
+  <text x="361" y="400" font-size="15" fill="#91ddd0" font-family="Consolas, Menlo, monospace">03</text>
+  <text x="408" y="393" font-size="25" fill="#f5f5fc" font-weight="650">MV3 Service Worker</text>
+  <text x="408" y="420" font-size="16" fill="#b0bad1" >扩展内执行权限检查与人工审批策略</text>
+  <text x="817" y="392" font-size="17" fill="#91ddd0" font-family="Consolas, Menlo, monospace">Policy gate</text>
+  <text x="817" y="420" font-size="15" fill="#c5ccdb" >拦截支付、收银台与域名黑/白名单</text>
+  <path d="M360 448 L1152 448" stroke="#34394a" fill="none" />
+  <path d="M186 450l5 5 5-5" fill="none" stroke="#aeb3cc"/>
+  <g transform="translate(191 498)"><path d="M-112 -1l112 -39 112 39v7l-112 39-112-39z" fill="#252a40" stroke="#b99fe8" stroke-opacity=".62"/><path d="M-112 -1l112 -39 112 39-112 40z" fill="url(#slate)" stroke="#b99fe8" stroke-opacity=".86"/><path d="M-88 -1l88 -30 88 30-88 30z" fill="none" stroke="#b99fe8" stroke-opacity=".31"/><path transform="matrix(1.55 -.32 .79 .78 0 0)" d="M-17 -11h15l4 4h14v18h-33z M-16 -2h31" fill="none" stroke="#b99fe8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <path d="M308 498 L341 498" stroke="#545970" fill="none" />
+  <circle cx="341" cy="498" r="2" fill="#b99fe8" />
+  <text x="361" y="501" font-size="15" fill="#b99fe8" font-family="Consolas, Menlo, monospace">04</text>
+  <text x="408" y="494" font-size="25" fill="#f5f5fc" font-weight="650">Controlled Chrome Tabs</text>
+  <text x="408" y="521" font-size="16" fill="#b0bad1" >Antigravity 标签组（默认上限 3 个）/ 复用登录态</text>
+  <text x="817" y="493" font-size="17" fill="#b99fe8" font-family="Consolas, Menlo, monospace">Chrome APIs</text>
+  <text x="817" y="521" font-size="15" fill="#c5ccdb" >后台不抢焦点、空闲清理与 Esc 急停</text>
+  <path d="M48 554 L1152 554" stroke="#353b4c" fill="none" />
+  <circle cx="53" cy="580" r="4" fill="#81d7b2" />
+  <text x="70" y="586" font-size="16" fill="#c3ccda" >全链路位于本机</text>
+  <text x="1152" y="586" font-size="16" fill="#b7bfd5" text-anchor="end" font-family="Consolas, Menlo, monospace">stdio   →   loopback WS   →   MV3   →   Chrome</text>
+</svg>

@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc" font-family="Inter, Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+  <title id="title">Windows 11 安装指引 · 选择 extension 文件夹</title>
+  <desc id="desc">在文件夹选择窗口打开此电脑、DATA (D:) 下的 Antigravity-Chrome 文件夹。单击选中其中的 extension，勿双击进入。确认文件夹栏显示 extension，再点击选择文件夹。</desc>
+  <defs>
+    <linearGradient id="matte" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5f6fa"/>
+      <stop offset="1" stop-color="#ebedf4"/>
+    </linearGradient>
+    <linearGradient id="accent" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46d9"/>
+      <stop offset="1" stop-color="#5a50d6"/>
+    </linearGradient>
+    <linearGradient id="folder-face" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffdf89"/>
+      <stop offset="1" stop-color="#f3bf5c"/>
+    </linearGradient>
+    <clipPath id="window"><rect x="48" y="84" width="744" height="356" rx="14"/></clipPath>
+    <marker id="arrow" markerWidth="9" markerHeight="10" refX="7.5" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="m2 1.5 5.5 3.5L2 8.5" fill="none" stroke="#5a50d6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <g id="folder">
+      <path d="M2 4a1 1 0 0 1 1-1h4.4l2.1 2h6.7a1.3 1.3 0 0 1 1.3 1.3v7.2H2Z" fill="#e9ae48"/>
+      <path d="M2.1 6.7h15.7a.8.8 0 0 1 .8 1l-1.2 6.5a1.4 1.4 0 0 1-1.4 1.1H3.1A1.3 1.3 0 0 1 1.8 14V7.1a.4.4 0 0 1 .3-.4Z" fill="url(#folder-face)" stroke="#d8a34a" stroke-width=".65"/>
+      <path d="M3.1 7.5h14.3" fill="none" stroke="#fff4ce" stroke-opacity=".85"/>
+    </g>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="478" rx="18" fill="url(#matte)" stroke="#d8dbe5"/>
+  <rect x="48" y="36" width="28" height="4" rx="2" fill="#5349c9"/>
+  <text x="88" y="43" font-size="14" fill="#556178"><tspan font-family="Consolas, Menlo, monospace" letter-spacing="1.7">NET.COFFEE / WINDOWS</tspan><tspan dx="8">安装指引</tspan></text>
+  <text x="1152" y="43" font-size="14" fill="#556178" text-anchor="end">不要选外层 Antigravity-Chrome 目录</text>
+  <path d="M48 62h1104" stroke="#cdd1dc"/>
+
+  <rect x="45" y="92" width="750" height="357" rx="17" fill="#424861" opacity=".06"/>
+  <rect x="47" y="88" width="746" height="357" rx="15" fill="#424861" opacity=".10"/>
+  <g clip-path="url(#window)">
+    <rect x="48" y="84" width="744" height="356" fill="#fff"/>
+    <rect x="48" y="84" width="744" height="37" fill="#eef0f6"/>
+    <use xlink:href="#folder" x="66" y="93"/>
+    <text x="94" y="108" font-size="15" fill="#171c2b" font-weight="650">选择文件夹</text>
+    <path d="m764 98 9 9m0-9-9 9" fill="none" stroke="#556178" stroke-width="1.3" stroke-linecap="round"/>
+
+    <rect x="48" y="121" width="744" height="51" fill="#fafbfe"/>
+    <g fill="none" stroke="#556178" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m76 138-6 6 6 6m-6-6h13"/>
+      <path d="m102 138 6 6-6 6m6-6H95" stroke="#aab2c3"/>
+      <path d="m126 142 6-6 6 6m-6-6v14"/>
+      <path d="M148 140a6 6 0 1 1-1 7m1-11v5h5"/>
+    </g>
+    <rect x="174.5" y="129.5" width="558" height="29" rx="6" fill="#fff" stroke="#d8dbe5"/>
+    <path d="M185 139h13v9h-13zm4 12h5m-2.5-3v3" fill="none" stroke="#657188" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="359.5" y="133.5" width="177" height="21" rx="4" fill="#efedff" stroke="#dedafb"/>
+    <g fill="#343d52" font-size="14">
+      <text x="207" y="149">此电脑</text>
+      <text x="272" y="149">DATA (D:)</text>
+      <text x="370" y="149" fill="#433ab6" font-weight="650">Antigravity-Chrome</text>
+    </g>
+    <path d="m256 140 3.5 4-3.5 4m87-8 3.5 4-3.5 4" fill="none" stroke="#657188" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="745.5" y="129.5" width="27" height="29" rx="6" fill="#fff" stroke="#d8dbe5"/>
+    <circle cx="758" cy="143" r="4.25" fill="none" stroke="#657188" stroke-width="1.35"/>
+    <path d="m761 146 3.5 3.5" stroke="#657188" stroke-width="1.35" stroke-linecap="round"/>
+
+    <rect x="48" y="172" width="155" height="213" fill="#f7f8fc"/>
+    <path d="M48 172.5h744m-589.5 0v212.5" fill="none" stroke="#dce0e9"/>
+    <rect x="59" y="303" width="133" height="28" rx="5" fill="#edeefa"/>
+    <g fill="none" stroke="#657188" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m68 199 7-6 7 6m-12-1v8h10v-8m-6 8v-4h2v4"/>
+      <path d="M68 224h14v9H68zm4 12h6m-3-3v3"/>
+      <path d="M75 249v9m-4-4 4 4 4-4m-11 4v4h14v-4"/>
+      <path d="m59 288 3 4 3-4m5-4h11v9H70zm3 12h5m-2.5-3v3"/>
+      <path d="M81 313h12l2 7H79Zm-2 7v3h16v-3m-12 1.5h.1"/>
+    </g>
+    <path d="M63 273.5h124" stroke="#e1e4ee"/>
+    <g font-size="14" fill="#556178">
+      <text x="93" y="205">主页</text>
+      <text x="93" y="234">桌面</text>
+      <text x="93" y="262">下载</text>
+      <text x="93" y="295">此电脑</text>
+      <text x="103" y="322" fill="#353b68" font-weight="650">DATA (D:)</text>
+    </g>
+
+    <g fill="#556178" font-size="13" font-weight="650">
+      <text x="228" y="190">名称</text>
+      <text x="544" y="190">类型</text>
+    </g>
+    <path d="M216 197.5h556m-243.5-19v14" fill="none" stroke="#e3e5ed"/>
+    <rect x="217.5" y="244.5" width="550" height="23" rx="5" fill="#e7e9ff" stroke="#8f89e1"/>
+    <g>
+      <use xlink:href="#folder" x="228" y="200"/>
+      <use xlink:href="#folder" x="228" y="224"/>
+      <use xlink:href="#folder" x="228" y="248"/>
+      <use xlink:href="#folder" x="228" y="272"/>
+      <use xlink:href="#folder" x="228" y="296"/>
+      <use xlink:href="#folder" x="228" y="320"/>
+      <use xlink:href="#folder" x="228" y="344"/>
+    </g>
+    <g fill="#171c2b" font-size="15">
+      <text x="257" y="214">.github</text>
+      <text x="257" y="238">docs</text>
+      <text x="257" y="262" fill="#352c9a" font-weight="650">extension</text>
+      <text x="257" y="286">scripts</text>
+      <text x="257" y="310">server</text>
+      <text x="257" y="334">skill</text>
+      <text x="257" y="358">tests</text>
+    </g>
+    <g fill="#556178" font-size="13">
+      <text x="544" y="214">文件夹</text>
+      <text x="544" y="238">文件夹</text>
+      <text x="544" y="262" fill="#433ab6">文件夹</text>
+      <text x="544" y="286">文件夹</text>
+      <text x="544" y="310">文件夹</text>
+      <text x="544" y="334">文件夹</text>
+      <text x="544" y="358">文件夹</text>
+    </g>
+    <rect x="684" y="247" width="74" height="18" rx="9" fill="#f6f5ff"/>
+    <path d="m695 256 2 2 4-4" fill="none" stroke="#4f46d9" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="707" y="260" font-size="12" fill="#433ab6" font-weight="650">已选中</text>
+
+    <rect x="48" y="385" width="744" height="55" fill="#f5f6fa"/>
+    <path d="M48 385.5h744" stroke="#dce0e9"/>
+    <text x="67" y="418" font-size="14" fill="#343d52">文件夹(F):</text>
+    <rect x="153.5" y="397.5" width="353" height="30" rx="5" fill="#fff" stroke="#cdd1de"/>
+    <text x="166" y="418" font-size="15" fill="#171c2b">extension</text>
+    <rect x="542" y="397" width="123" height="31" rx="6" fill="url(#accent)"/>
+    <rect x="675.5" y="397.5" width="96" height="30" rx="6" fill="#fff" stroke="#cdd1de"/>
+    <text x="603.5" y="418" text-anchor="middle" font-size="15" fill="#fff" font-weight="650">选择文件夹</text>
+    <text x="723.5" y="418" text-anchor="middle" font-size="15" fill="#343d52">取消</text>
+  </g>
+  <rect x="48" y="84" width="744" height="356" rx="14" fill="none" stroke="#cdd1de"/>
+
+  <g fill="none" stroke="#5a50d6" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow)">
+    <path d="M829 122c-34 0-31 42-69 42H628c-34 0-50-20-80-20"/>
+    <path d="M829 242c-22 0-28 14-54 14"/>
+    <path d="M829 388c-32 0-40-12-74-12h-55c-29 0-49 5-58 16"/>
+  </g>
+
+  <g fill="url(#accent)">
+    <rect x="846" y="108" width="34" height="28" rx="14"/>
+    <rect x="846" y="228" width="34" height="28" rx="14"/>
+    <rect x="846" y="374" width="34" height="28" rx="14"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-size="15" font-family="Consolas, Menlo, monospace" font-weight="bold">
+    <text x="863" y="127">1</text>
+    <text x="863" y="247">2</text>
+    <text x="863" y="393">3</text>
+  </g>
+  <g fill="#171c2b" font-size="24" font-weight="650">
+    <text x="896" y="130">进入项目文件夹</text>
+    <text x="896" y="250">单击选中 extension</text>
+    <text x="896" y="396">点击「选择文件夹」</text>
+  </g>
+  <g fill="#556178" font-size="16">
+    <text x="896" y="157">此电脑 › DATA (D:)</text>
+    <text x="896" y="179" font-family="Consolas, Menlo, monospace">› Antigravity-Chrome</text>
+    <text x="896" y="277">单击一次，勿双击进入。</text>
+    <text x="896" y="423">确认文件夹栏显示 extension</text>
+  </g>
+  <path d="M846 204.5h306m-306 119h306" fill="none" stroke="#d3d6e2"/>
+</svg>

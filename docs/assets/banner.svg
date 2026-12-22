@@ -22,6 +22,14 @@
       <stop offset="55%" stop-color="#6366f1"/>
       <stop offset="100%" stop-color="#10b981"/>
     </linearGradient>
+    <linearGradient id="tileBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#121624"/>
+      <stop offset="100%" stop-color="#090b12"/>
+    </linearGradient>
+    <radialGradient id="markGlow" cx="58%" cy="55%" r="42%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="notchBorder" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.7"/>
       <stop offset="50%" stop-color="#10b981" stop-opacity="0.7"/>
@@ -49,15 +57,22 @@
     <text x="236" y="21.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" fill="#c4b5fd">v2.2.1</text>
   </g>
 
-  <!-- Left: CG Monogram Icon Badge -->
-  <g transform="translate(88, 92)">
-    <rect x="0" y="0" width="144" height="144" rx="34" fill="#151928" stroke="#8b5cf6" stroke-opacity="0.45" stroke-width="1.5"/>
-    <rect x="10" y="10" width="124" height="124" rx="26" fill="url(#cgGrad)" opacity="0.14"/>
-    <!-- Monogram CG -->
-    <text x="72" y="96" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-3" fill="url(#cgGrad)">CG</text>
-    <!-- Live online status dot -->
-    <circle cx="116" cy="28" r="10.5" fill="#151928"/>
-    <circle cx="116" cy="28" r="7" fill="#10b981"/>
+  <!-- Left: Exact Logo #3 ("CG Monogram" matching scripts/generate-icons.mjs) -->
+  <g transform="translate(88, 92) scale(1.125)">
+    <!-- Rounded squircle tile -->
+    <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#tileBg)" stroke="#8b5cf6" stroke-opacity="0.78" stroke-width="3.2"/>
+    <!-- Ambient violet glow -->
+    <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#markGlow)"/>
+    <!-- Bold geometric white C arc (cx=62, cy=64, R=34, openHalfAngle=0.76 rad, round caps) -->
+    <path d="M 86.64 40.58 A 34 34 0 1 0 86.64 87.42" fill="none" stroke="#f8fafc" stroke-width="12.4" stroke-linecap="round"/>
+    <!-- Subtle separation shadow behind cursor arrow -->
+    <path d="M 58 56 L 104 72 L 82 80 L 74 102 Z" fill="none" stroke="#090b12" stroke-width="9" stroke-linejoin="round" opacity="0.55"/>
+    <!-- Cursor arrow forming G crossbar (mint rim + violet fill) -->
+    <path d="M 58 56 L 104 72 L 82 80 L 74 102 Z" fill="#34d399" stroke="#34d399" stroke-width="4.6" stroke-linejoin="round"/>
+    <path d="M 58 56 L 104 72 L 82 80 L 74 102 Z" fill="#8b5cf6"/>
+    <!-- Online mint status dot -->
+    <circle cx="100" cy="28" r="12.6" fill="#0b0d14"/>
+    <circle cx="100" cy="28" r="9" fill="#34d399"/>
   </g>
 
   <!-- Center/Right: Title, Subtitle & Pills -->
@@ -90,13 +105,6 @@
       <rect x="704" y="0" width="124" height="36" rx="18" fill="#181c2c" stroke="#334155" stroke-width="1.2"/>
       <text x="766" y="23" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#cbd5e1">RU / EN / ZH</text>
     </g>
-  </g>
-
-  <!-- Subtle bottom-right accent cursor motif -->
-  <g transform="translate(1098, 86)" opacity="0.9">
-    <path d="M 4 4 L 4 36 L 13 27 L 20 41 L 26 38 L 19 24 L 31 24 Z" fill="#f8fafc" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round"/>
-    <rect x="26" y="28" width="28" height="17" rx="8.5" fill="#8b5cf6"/>
-    <text x="40" y="40" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="800" fill="#ffffff">AI</text>
   </g>
 
   <!-- Bottom progress line -->

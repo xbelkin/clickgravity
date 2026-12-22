@@ -1046,7 +1046,7 @@ async function checkFirefoxHostPermissions() {
     return;
   }
   try {
-    const granted = await chrome.permissions.contains({ origins: ["http://*/*", "https://*/*"] });
+    const granted = await chrome.permissions.contains({ origins: ["<all_urls>"] });
     els.ffPermCard.classList.toggle("hidden", Boolean(granted));
   } catch {
     els.ffPermCard.classList.add("hidden");
@@ -1056,7 +1056,7 @@ async function checkFirefoxHostPermissions() {
 els.btnFfGrant?.addEventListener("click", async () => {
   if (!chrome.permissions?.request) return;
   try {
-    const granted = await chrome.permissions.request({ origins: ["http://*/*", "https://*/*"] });
+    const granted = await chrome.permissions.request({ origins: ["<all_urls>"] });
     if (granted) {
       els.ffPermCard.classList.add("hidden");
       flashPolicySaved(t("ffPermGranted"));

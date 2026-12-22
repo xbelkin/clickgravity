@@ -1036,6 +1036,12 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
       }
     }
 
+    if (!closedTabOnDone && currentTabId) {
+      const liveTab = await chrome.tabs.get(currentTabId).catch(() => null);
+      if (liveTab?.url) lastMeta.url = liveTab.url;
+      if (liveTab?.title) lastMeta.title = liveTab.title;
+    }
+
     return {
       ok: summaries.every((s) => s.ok),
       tabId: currentTabId,
@@ -1209,10 +1215,15 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
     let dataUrl;
     if (args.annotate === true) {
       try {
-        await runInTab(tab.id, injectedSnapshot, [{ includeViewportOnly: true, compact: true }]);
-        const somRes = await runInTab(tab.id, injectedSetOfMarkShow, [
+        let somRes = await runInTab(tab.id, injectedSetOfMarkShow, [
           { accentColor: settings.accentColor || "violet" },
         ]);
+        if (Number(somRes?.count ?? 0) === 0) {
+          await runInTab(tab.id, injectedSnapshot, [{ includeViewportOnly: true, compact: true }]);
+          somRes = await runInTab(tab.id, injectedSetOfMarkShow, [
+            { accentColor: settings.accentColor || "violet" },
+          ]);
+        }
         annotatedCount = Number(somRes?.count ?? 0);
         await new Promise((r) => setTimeout(r, 70));
         dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
@@ -1255,8 +1266,21 @@ async function executeTool(tool, args = {}, { skipApproval = false, workflowProg
 
   if (tool === "browser_click") {
     const target = args.ref || args.selector;
+    const beforeUrl = tab.url || "";
     await maybeShowHud(tab.id, settings, `点击元素 ${target}`, `Click ${target}`, `Клик: ${target}`, hudExtra);
     const res = await runInTab(tab.id, injectedClick, [args]);
+    await new Promise((r) => setTimeout(r, 150));
+    const afterTab = await chrome.tabs.get(tab.id).catch(() => null);
+    if (afterTab && (afterTab.status === "loading" || (afterTab.url && afterTab.url !== beforeUrl))) {
+      const loadedTab = await waitForTabComplete(tab.id, 10_000).catch(() => afterTab);
+      return {
+        ...res,
+        tabId: tab.id,
+        navigated: true,
+        url: loadedTab?.url || afterTab.url || res.url,
+        title: loadedTab?.title || afterTab.title || "",
+      };
+    }
     return { ...res, tabId: tab.id };
   }
 

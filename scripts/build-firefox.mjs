@@ -36,7 +36,7 @@ const ffManifest = {
     type: "module",
   },
   permissions: (manifest.permissions || []).filter((p) => p !== "sidePanel" && p !== "tabGroups"),
-  host_permissions: manifest.host_permissions || ["http://*/*", "https://*/*"],
+  host_permissions: manifest.host_permissions || ["<all_urls>"],
   content_security_policy: manifest.content_security_policy,
   browser_specific_settings: {
     gecko: {

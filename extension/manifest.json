@@ -3,7 +3,7 @@
   "name": "ClickGravity",
   "short_name": "ClickGravity",
   "version": "2.2.1",
-  "description": "ClickGravity v2.2 — Zero-dependency, zero-debugger MCP browser controller for Chrome, Opera, Brave, Edge & Firefox with Dynamic Notch UI, CG Monogram logo, 4 AI cursors, 13 neon palettes (incl. Opera GX), 3 HUD styles, Set-of-Mark, soft pause, and RU/EN/ZH UI.",
+  "description": "ClickGravity v2.2.1 — Zero-dependency, zero-debugger MCP browser controller for Chrome, Opera, Brave, Edge & Firefox with Dynamic Notch UI, CG Monogram logo, 4 AI cursors, 12 neon palettes (incl. 4 Opera GX neons), 3 HUD styles, Set-of-Mark, soft pause, and RU/EN/ZH UI.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -33,8 +33,7 @@
     "alarms"
   ],
   "host_permissions": [
-    "http://*/*",
-    "https://*/*"
+    "<all_urls>"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:* ws://localhost:*"

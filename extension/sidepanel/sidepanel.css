@@ -441,7 +441,6 @@ summary span { margin-left: 4px; }
 .color-swatch[data-color="blue"]     { --sw: #3b82f6; --sw-glow: #3b82f6; }
 .color-swatch[data-color="teal"]     { --sw: #14b8a6; --sw-glow: #14b8a6; }
 .color-swatch[data-color="green"]    { --sw: #22c55e; --sw-glow: #22c55e; }
-.color-swatch[data-color="lime"]     { --sw: #84cc16; --sw-glow: #84cc16; }
 .color-swatch[data-color="orange"]   { --sw: #f97316; --sw-glow: #f97316; }
 .color-swatch[data-color="red"]      { --sw: #ef4444; --sw-glow: #ef4444; }
 .color-swatch[data-color="pink"]     { --sw: #ec4899; --sw-glow: #ec4899; }

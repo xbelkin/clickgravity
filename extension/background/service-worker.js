@@ -37,7 +37,7 @@ const DEFAULT_SETTINGS = {
   showHud: true,
   hudStyle: "notch", // "notch" (A) | "instrument" (C) | "corner" (D)
   cursorStyle: "classic", // "classic" | "halo" | "ghost" | "reticle"
-  accentColor: "violet", // "violet" | "blue" | "teal" | "green" | "lime" | "orange" | "red" | "pink" | "graphite" | "gx_crimson" | "gx_vapor" | "gx_subzero" | "gx_acid"
+  accentColor: "violet", // "violet" | "blue" | "teal" | "green" | "orange" | "red" | "pink" | "graphite" | "gx_crimson" | "gx_vapor" | "gx_subzero" | "gx_acid"
   autoTabGroup: true,
   maxAiTabs: 3, // 0 = unlimited, 1 | 2 | 3 | 5
   idleCloseMinutes: 0, // 0 = off, 5 | 15 | 30
@@ -133,13 +133,14 @@ function sanitizeSettingsPatch(raw = {}) {
   if (["classic", "halo", "ghost", "reticle"].includes(raw.cursorStyle)) {
     clean.cursorStyle = raw.cursorStyle;
   }
-  if (
+  if (raw.accentColor === "lime") {
+    clean.accentColor = "gx_acid";
+  } else if (
     [
       "violet",
       "blue",
       "teal",
       "green",
-      "lime",
       "orange",
       "red",
       "pink",

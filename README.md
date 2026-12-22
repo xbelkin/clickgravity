@@ -14,7 +14,7 @@
   - `halo` — **Белая стрелка с&nbsp;нимбом** (мягкое неоновое свечение)
   - `ghost` — **Контурная стрелка** (прозрачная с&nbsp;неоновым краем)
   - `reticle` — **Тактический прицел** (4&nbsp;уголка вокруг точки клика)
-- **13&nbsp;цветов палитры в&nbsp;один клик (включая 4&nbsp;неона Opera&nbsp;GX):** фиолетовый, синий, бирюзовый, зелёный, лайм, оранжевый, красный, розовый, чёрный (графит), а&nbsp;также фирменные **GX&nbsp;Малина**, **GX&nbsp;Вейпор**, **GX&nbsp;Субзеро** и&nbsp;**GX&nbsp;Кислота** — цвет мгновенно синхронизируется между&nbsp;боковой панелью, HUD, курсором, волной клика, рамкой подсветки и&nbsp;бирками Set-of-Mark.
+- **12&nbsp;цветов палитры в&nbsp;один клик (включая 4&nbsp;неона Opera&nbsp;GX):** фиолетовый, синий, бирюзовый, зелёный, оранжевый, красный, розовый, чёрный (графит), а&nbsp;также фирменные **GX&nbsp;Малина**, **GX&nbsp;Вейпор**, **GX&nbsp;Субзеро** и&nbsp;**GX&nbsp;Кислота** — цвет мгновенно синхронизируется между&nbsp;боковой панелью, HUD, курсором, волной клика, рамкой подсветки и&nbsp;бирками Set-of-Mark.
 - **Новый логотип «Монограмма CG»** (чистый PNG-генератор без&nbsp;зависимостей: `npm run generate:icons`).
 - **3&nbsp;стиля HUD-панели на&nbsp;выбор в&nbsp;настройках:**
   - **A&nbsp;· Островок сверху (`notch`)** — примагничен к&nbsp;верхней кромке окна с&nbsp;плавными «ушками» и&nbsp;сегментами прогресса.
@@ -94,7 +94,7 @@
 
 - Unified **Dynamic Notch / Obsidian Graphite** side panel matching the on-page HUD.
 - **4 selectable AI cursor shapes** (`classic`, `halo`, `ghost`, `reticle`) with smooth glide, target highlight ring, and click ripple.
-- **9 selectable accent palettes** (`violet`, `blue`, `teal`, `green`, `lime`, `orange`, `red`, `pink`, `graphite`) synced across Side Panel, HUD, cursor, ripple, and Set-of-Mark badges.
+- **12 selectable accent palettes** (`violet`, `blue`, `teal`, `green`, `orange`, `red`, `pink`, `graphite`, plus 4 Opera GX neons `gx_crimson`, `gx_vapor`, `gx_subzero`, `gx_acid`) synced across Side Panel, HUD, cursor, ripple, and Set-of-Mark badges.
 - 3 selectable HUD panel styles in Side Panel settings: **A** Dynamic Notch (`notch`), **C** Instrument Strip (`instrument`), **D** Corner Telemetry Widget (`corner`).
 - Soft **Pause / Resume** takeover without disconnecting the MCP bridge, plus `Esc` emergency Kill Switch.
 - Workflow step progress indicators.
